@@ -8,6 +8,7 @@ import {
 } from "react";
 import { Link, NavLink, useNavigate, useSearchParams } from "react-router-dom";
 import {
+    AlertCircle,
     Bell,
     BookOpen,
     CheckCircle2,
@@ -26,6 +27,7 @@ import {
 } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { fetchGames, selectGames, selectGamesStatus } from "../store/gamesSlice";
+import { formatPrice } from "../utils/format";
 import { selectCartCount } from "../store/cartSlice";
 import { useAuth } from "../auth/useAuth";
 import { communityService } from "../services/communityService";
@@ -43,9 +45,6 @@ import {
     removeSearchHistoryItem,
 } from "../utils/searchHistory";
 import { loadFromStorage, saveToStorage } from "../utils/storage";
-import { useI18n } from "../i18n/I18nContext";
-import type { Translations } from "../i18n/locales/vi";
-import LanguageSwitcher from "./LanguageSwitcher";
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
     isActive ? "header__link header__link--active" : "header__link";
@@ -64,44 +63,67 @@ type HeaderNotification = {
     className: string;
 };
 
-function getNotificationTime(dateString: string, t: Translations): string {
+function getNotificationTime(dateString: string): string {
     const timestamp = new Date(dateString).getTime();
     if (!Number.isFinite(timestamp)) return "";
 
     const seconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
-    if (seconds < 60) return t.time.justNow;
-    if (seconds < 3600) return t.time.minutesAgo(Math.floor(seconds / 60));
-    if (seconds < 86400) return t.time.hoursAgo(Math.floor(seconds / 3600));
-    if (seconds < 604800) return t.time.daysAgo(Math.floor(seconds / 86400));
-    return new Date(timestamp).toLocaleDateString();
+    if (seconds < 60) return "Vừa xong";
+    if (seconds < 3600) return `${Math.floor(seconds / 60)} phút trước`;
+    if (seconds < 86400) return `${Math.floor(seconds / 3600)} giờ trước`;
+    if (seconds < 604800) return `${Math.floor(seconds / 86400)} ngày trước`;
+    return new Date(timestamp).toLocaleDateString("vi-VN");
 }
 
 function buildNotifications(
     orders: Order[],
     posts: CommunityPost[],
     spins: SpinHistoryItem[],
-    userId: string,
-    t: Translations
+    userId: string
 ): HeaderNotification[] {
     const notifications: HeaderNotification[] = [];
 
     orders.forEach((order) => {
-        if (order.status !== "completed" && order.status !== "refunded") return;
+        if (
+            order.status !== "completed" &&
+            order.status !== "refunded" &&
+            order.status !== "refund_rejected" &&
+            order.status !== "refund_pending"
+        )
+            return;
+
         const isRefunded = order.status === "refunded";
-        const date = isRefunded ? order.refundedAt ?? order.createdAt : order.createdAt;
-        const titles = order.items.map((item) => item.title).join(", ");
+        const isRejected = order.status === "refund_rejected";
+        const isPending = order.status === "refund_pending";
+        const date = isRefunded
+            ? order.refundedAt ?? order.createdAt
+            : isRejected
+            ? order.refundRejectedAt ?? order.createdAt
+            : isPending
+            ? order.refundRequestedAt ?? order.createdAt
+            : order.createdAt;
+
+        let title = "Mua game thành công";
+        let message = `Bạn đã mua ${order.items.map((item) => item.title).join(", ")}.`;
+        if (isRefunded) {
+            title = "Đơn hàng đã được hoàn tiền";
+            message = `Đơn hàng ${order.items.map((item) => item.title).join(", ")} đã được chấp nhận hoàn tiền.`;
+        } else if (isRejected) {
+            title = "Yêu cầu hoàn tiền bị từ chối";
+            message = `Đơn hàng ${order.id}: ${order.refundRejectReason || "Không đủ điều kiện hoàn tiền."}`;
+        } else if (isPending) {
+            title = "Đang xử lý yêu cầu hoàn tiền";
+            message = `Yêu cầu hoàn tiền cho đơn hàng ${order.id} đang được xem xét.`;
+        }
+
         notifications.push({
             id: `order:${order.id}:${order.status}`,
             createdAt: date,
-            title: isRefunded
-                ? t.notifications.orderRefunded
-                : t.notifications.orderCompleted,
-            message: isRefunded
-                ? t.notifications.orderRefundedMsg(titles)
-                : t.notifications.orderCompletedMsg(titles),
-            time: getNotificationTime(date, t),
+            title,
+            message,
+            time: getNotificationTime(date),
             href: "/orders",
-            icon: isRefunded ? Clock : CheckCircle2,
+            icon: isRefunded ? Clock : isRejected ? AlertCircle : isPending ? Clock : CheckCircle2,
             className: "notification-item__icon--purchase",
         });
     });
@@ -113,9 +135,9 @@ function buildNotifications(
             notifications.push({
                 id: `reply:${reply.id}`,
                 createdAt: reply.createdAt,
-                title: t.notifications.newReply,
-                message: t.notifications.newReplyMsg(reply.userName, post.title),
-                time: getNotificationTime(reply.createdAt, t),
+                title: "Có phản hồi mới trong Cộng đồng",
+                message: `${reply.userName} đã trả lời bài viết “${post.title}”.`,
+                time: getNotificationTime(reply.createdAt),
                 href: "/community",
                 icon: MessageCircle,
                 className: "notification-item__icon--community",
@@ -128,9 +150,9 @@ function buildNotifications(
         notifications.push({
             id: `spin:${spin.id}`,
             createdAt: spin.createdAt,
-            title: t.notifications.voucherReceived,
-            message: t.notifications.voucherReceivedMsg(spin.prizeName, spin.voucherCode),
-            time: getNotificationTime(spin.createdAt, t),
+            title: "Bạn vừa nhận được voucher",
+            message: `Bạn nhận được ${spin.prizeName} với mã ${spin.voucherCode}.`,
+            time: getNotificationTime(spin.createdAt),
             href: "/profile/vouchers",
             icon: Gift,
             className: "notification-item__icon--voucher",
@@ -157,11 +179,11 @@ export default function Header() {
     const [searchParams] = useSearchParams();
     const urlKeyword = searchParams.get("q") ?? "";
     const [keyword, setKeyword] = useState(urlKeyword);
-    const { t, formatPrice } = useI18n();
-
-    useEffect(() => {
+    const [prevUrlKeyword, setPrevUrlKeyword] = useState(urlKeyword);
+    if (prevUrlKeyword !== urlKeyword) {
+        setPrevUrlKeyword(urlKeyword);
         setKeyword(urlKeyword);
-    }, [urlKeyword]);
+    }
 
     const dispatch = useAppDispatch();
     const games = useAppSelector(selectGames);
@@ -190,7 +212,7 @@ export default function Header() {
     const readIds = Array.isArray(readNotificationIds)
         ? readNotificationIds.filter((id): id is string => typeof id === "string")
         : [];
-    const currentNotificationsError = user?.id === notificationsError?.userId
+    const currentNotificationsError = notificationsError && user?.id === notificationsError.userId
         ? notificationsError.message
         : "";
     const unreadNotificationCount = notificationsForUser.filter(
@@ -215,17 +237,19 @@ export default function Header() {
                 if (!active) return;
                 setNotifications({
                     userId,
-                    items: buildNotifications(orders, posts, spins, userId, t),
+                    items: buildNotifications(orders, posts, spins, userId),
                 });
                 setNotificationsError(null);
             } catch (error) {
                 if (!active) return;
-                setNotificationsError({
-                    userId,
-                    message: error instanceof Error
-                        ? error.message
-                        : t.header.notifications.loadError,
-                });
+                setNotificationsError(
+                    {
+                        userId,
+                        message: error instanceof Error
+                            ? error.message
+                            : "Không thể tải thông báo.",
+                    }
+                );
             }
         }
 
@@ -235,7 +259,7 @@ export default function Header() {
             active = false;
             window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, loadNotifications);
         };
-    }, [currentUserId, t]);
+    }, [currentUserId]);
 
     useEffect(() => {
         return onSearchHistoryChange(() => setHistory(getSearchHistory()));
@@ -376,6 +400,7 @@ export default function Header() {
                 );
             }
         } else {
+
             if (event.key === "ArrowDown") {
                 event.preventDefault();
                 setActiveIndex((index) =>
@@ -415,34 +440,34 @@ export default function Header() {
             <div className="header__inner">
                 <Link to="/" className="header__logo">
                     <Gamepad2 size={26} />
-                    <span>{t.header.logo}</span>
+                    <span>ATA GAMES</span>
                 </Link>
 
-                <nav className="header__nav" aria-label={t.header.nav_aria}>
+                <nav className="header__nav" aria-label="Điều hướng chính">
                     <NavLink to="/home" className={navClass}>
-                        {t.header.nav.home}
+                        Trang chủ
                     </NavLink>
                     <NavLink to="/store" className={navClass}>
-                        {t.header.nav.store}
+                        Cửa hàng
                     </NavLink>
                     <NavLink to="/library" className={navClass}>
-                        {t.header.nav.library}
+                        Thư viện
                     </NavLink>
                     <NavLink to="/community" className={navClass}>
-                        {t.header.nav.community}
+                        Cộng đồng
                     </NavLink>
                     <div className="header__support">
                         <button type="button" className="header__link header__support-trigger" aria-haspopup="true">
-                            {t.header.nav.support}
+                            Hỗ trợ
                         </button>
                         <div className="header__support-menu">
                             <Link to="/support/purchase-guide" role="menuitem">
                                 <BookOpen size={17} />
-                                <span>{t.header.support.purchaseGuide}</span>
+                                <span>Hướng dẫn mua hàng</span>
                             </Link>
                             <Link to="/support/policies" role="menuitem">
                                 <LifeBuoy size={17} />
-                                <span>{t.header.support.policies}</span>
+                                <span>Chính sách &amp; Điều khoản</span>
                             </Link>
                         </div>
                     </div>
@@ -457,7 +482,7 @@ export default function Header() {
                     <Search size={17} />
                     <input
                         type="text"
-                        placeholder={t.header.search.placeholder}
+                        placeholder="Tìm kiếm..."
                         value={keyword}
                         onChange={(event) => {
                             setKeyword(event.target.value);
@@ -478,7 +503,7 @@ export default function Header() {
                                 ? `header-suggestion-${activeIndex}`
                                 : undefined
                         }
-                        aria-label={t.header.search.ariaLabel}
+                        aria-label="Tìm kiếm game"
                         autoComplete="off"
                     />
 
@@ -486,8 +511,8 @@ export default function Header() {
                         <button
                             type="button"
                             className="header__search-clear"
-                            title={t.header.search.clearLabel}
-                            aria-label={t.header.search.clearLabel}
+                            title="Xóa từ khóa tìm kiếm"
+                            aria-label="Xóa từ khóa tìm kiếm"
                             onClick={handleClearKeyword}
                         >
                             <X size={15} />
@@ -504,18 +529,20 @@ export default function Header() {
                                 <li className="search-history">
                                     <div className="search-history__header">
                                         <span className="search-history__title">
-                                            <Clock size={13} /> {t.header.search.history}
+                                            <Clock size={13} /> Lịch sử tìm kiếm
                                         </span>
                                         <button
                                             type="button"
                                             className="search-history__clear-all"
-                                            onMouseDown={(e) => e.preventDefault()}
+                                            onMouseDown={(e) =>
+                                                e.preventDefault()
+                                            }
                                             onClick={(e) => {
                                                 e.preventDefault();
                                                 clearSearchHistory();
                                             }}
                                         >
-                                            {t.header.search.clearAll}
+                                            Xóa tất cả
                                         </button>
                                     </div>
                                     <ul className="search-history__list">
@@ -527,29 +554,40 @@ export default function Header() {
                                                         ? "search-history__item--active"
                                                         : ""
                                                 }`}
-                                                onMouseDown={(e) => e.preventDefault()}
+                                                onMouseDown={(e) =>
+                                                    e.preventDefault()
+                                                }
                                                 onClick={() => {
                                                     setKeyword(term);
                                                     addSearchHistory(term);
                                                     setIsOpen(false);
                                                     navigate(
-                                                        `/store?q=${encodeURIComponent(term)}`
+                                                        `/store?q=${encodeURIComponent(
+                                                            term
+                                                        )}`
                                                     );
                                                 }}
                                             >
                                                 <span className="search-history__keyword">
-                                                    <Clock size={13} color="#62758f" />
+                                                    <Clock
+                                                        size={13}
+                                                        color="#62758f"
+                                                    />
                                                     {term}
                                                 </span>
                                                 <button
                                                     type="button"
                                                     className="search-history__remove-btn"
-                                                    title={`${t.common.delete} "${term}"`}
-                                                    onMouseDown={(e) => e.preventDefault()}
+                                                    title={`Xóa "${term}"`}
+                                                    onMouseDown={(e) =>
+                                                        e.preventDefault()
+                                                    }
                                                     onClick={(e) => {
                                                         e.preventDefault();
                                                         e.stopPropagation();
-                                                        removeSearchHistoryItem(term);
+                                                        removeSearchHistoryItem(
+                                                            term
+                                                        );
                                                     }}
                                                 >
                                                     <X size={13} />
@@ -571,9 +609,15 @@ export default function Header() {
                                                     ? "search-suggest__item--active"
                                                     : ""
                                             }`}
-                                            onMouseDown={(event) => event.preventDefault()}
-                                            onMouseEnter={() => setActiveIndex(index)}
-                                            onClick={() => goToGame(game.id, game.title)}
+                                            onMouseDown={(event) =>
+                                                event.preventDefault()
+                                            }
+                                            onMouseEnter={() =>
+                                                setActiveIndex(index)
+                                            }
+                                            onClick={() =>
+                                                goToGame(game.id, game.title)
+                                            }
                                         >
                                             <img
                                                 src={game.coverImage}
@@ -600,7 +644,7 @@ export default function Header() {
                                                 )}
                                                 <span>
                                                     {game.price === 0
-                                                        ? t.common.free
+                                                        ? "Miễn phí"
                                                         : formatPrice(game.price)}
                                                 </span>
                                             </span>
@@ -611,35 +655,44 @@ export default function Header() {
                                         <li
                                             id={`header-suggestion-${viewAllIndex}`}
                                             role="option"
-                                            aria-selected={activeIndex === viewAllIndex}
+                                            aria-selected={
+                                                activeIndex === viewAllIndex
+                                            }
                                             className={`search-suggest__all ${
                                                 activeIndex === viewAllIndex
                                                     ? "search-suggest__item--active"
                                                     : ""
                                             }`}
-                                            onMouseDown={(event) => event.preventDefault()}
-                                            onMouseEnter={() => setActiveIndex(viewAllIndex)}
+                                            onMouseDown={(event) =>
+                                                event.preventDefault()
+                                            }
+                                            onMouseEnter={() =>
+                                                setActiveIndex(viewAllIndex)
+                                            }
                                             onClick={() => {
                                                 const q = keyword.trim();
                                                 if (q) addSearchHistory(q);
                                                 setIsOpen(false);
                                                 navigate(
-                                                    `/store?q=${encodeURIComponent(q)}`
+                                                    `/store?q=${encodeURIComponent(
+                                                        q
+                                                    )}`
                                                 );
                                             }}
                                         >
-                                            {t.header.search.viewAll(totalMatches, keyword.trim())}
+                                            Xem tất cả {totalMatches} kết quả cho “
+                                            {keyword.trim()}”
                                         </li>
                                     ) : (
                                         <li
                                             className="search-suggest__empty"
                                             role="option"
-                                            aria-selected={false}
+                                            aria-selected="false"
                                         >
                                             {gamesStatus === "loading" ||
                                             gamesStatus === "idle"
-                                                ? t.header.search.loading
-                                                : t.header.search.noResult(keyword.trim())}
+                                                ? "Đang tải danh sách game..."
+                                                : `Không tìm thấy game nào cho “${keyword.trim()}”`}
                                         </li>
                                     )}
                                 </>
@@ -649,13 +702,10 @@ export default function Header() {
                 </form>
 
                 <div className="header__actions">
-                    {/* Language / Currency switcher */}
-                    <LanguageSwitcher />
-
                     <Link
                         to="/cart"
                         className="header__icon-button"
-                        aria-label={t.header.cart.ariaLabel(cartCount)}
+                        aria-label={`Giỏ hàng (${cartCount} sản phẩm)`}
                     >
                         <ShoppingCart size={20} />
                         {cartCount > 0 && (
@@ -666,7 +716,7 @@ export default function Header() {
                         <button
                             type="button"
                             className="header__icon-button"
-                            aria-label={t.header.notifications.ariaLabel(unreadNotificationCount)}
+                            aria-label={`Thông báo (${unreadNotificationCount} chưa đọc)`}
                             aria-expanded={notificationsOpen}
                             aria-controls="header-notifications-menu"
                             onClick={() => setNotificationsOpen((open) => !open)}
@@ -677,24 +727,17 @@ export default function Header() {
                             )}
                         </button>
                         {notificationsOpen && (
-                            <section className="header-notifications" id="header-notifications-menu" aria-label={t.header.notifications.title}>
+                            <section className="header-notifications" id="header-notifications-menu" aria-label="Thông báo">
                                 <div className="header-notifications__heading">
-                                    <div>
-                                        <strong>{t.header.notifications.title}</strong>
-                                        <span>{t.header.notifications.unread(unreadNotificationCount)}</span>
-                                    </div>
-                                    <button type="button" onClick={markAllNotificationsRead} disabled={unreadNotificationCount === 0}>
-                                        {t.header.notifications.markAllRead}
-                                    </button>
+                                    <div><strong>Thông báo</strong><span>{unreadNotificationCount} chưa đọc</span></div>
+                                    <button type="button" onClick={markAllNotificationsRead} disabled={unreadNotificationCount === 0}>Đọc tất cả</button>
                                 </div>
                                 <div className="header-notifications__list">
                                     {currentNotificationsError ? (
                                         <p className="header-notifications__note" role="alert">{currentNotificationsError}</p>
                                     ) : notificationsForUser.length === 0 ? (
                                         <p className="header-notifications__note">
-                                            {user
-                                                ? t.header.notifications.empty
-                                                : t.header.notifications.loginPrompt}
+                                            {user ? "Chưa có sự kiện mới." : "Đăng nhập để xem thông báo của bạn."}
                                         </p>
                                     ) : null}
                                     {notificationsForUser.map((notification) => {
@@ -713,7 +756,7 @@ export default function Header() {
                                                     <span>{notification.message}</span>
                                                     <small>{notification.time}</small>
                                                 </span>
-                                                {!isRead && <span className="header-notification__unread" aria-label={t.common.ok} />}
+                                                {!isRead && <span className="header-notification__unread" aria-label="Chưa đọc" />}
                                             </Link>
                                         );
                                     })}
@@ -727,7 +770,7 @@ export default function Header() {
                                 type="button"
                                 className="header__profile-link"
                                 aria-haspopup="true"
-                                aria-label={t.header.account.ariaLabel(user.name)}
+                                aria-label={`Tài khoản của ${user.name}`}
                                 title={user.name}
                             >
                                 {user.avatar ? (
@@ -738,16 +781,16 @@ export default function Header() {
                             </button>
                             <div className="header__account-menu">
                                 <Link to="/profile">
-                                    <User size={17} /> {t.header.account.profile}
+                                    <User size={17} /> Hồ sơ cá nhân
                                 </Link>
                                 <Link to="/profile/vouchers">
-                                    <Ticket size={17} /> {t.header.account.vouchers}
+                                    <Ticket size={17} /> Kho voucher của tôi
                                 </Link>
                                 <Link to="/orders">
-                                    <ShoppingCart size={17} /> {t.header.account.orders}
+                                    <ShoppingCart size={17} /> Lịch sử đơn hàng
                                 </Link>
                                 <Link to="/favorites">
-                                    <Heart size={17} /> {t.header.account.favorites}
+                                    <Heart size={17} /> Yêu thích
                                 </Link>
                             </div>
                             <button
@@ -757,18 +800,20 @@ export default function Header() {
                                     try {
                                         logout();
                                     } catch {
-                                        window.alert(t.header.account.logoutError);
+                                        window.alert(
+                                            "Không thể đăng xuất. Vui lòng thử lại."
+                                        );
                                     }
                                 }}
                             >
                                 <LogOut size={17} />
-                                <span>{t.header.account.logout}</span>
+                                <span>Đăng xuất</span>
                             </button>
                         </div>
                     ) : (
                         <Link to="/login" className="header__login">
                             <User size={17} />
-                            <span>{t.header.account.login}</span>
+                            <span>Đăng nhập</span>
                         </Link>
                     )}
                 </div>
