@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useTransition } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/useAuth";
+import { useI18n } from "../i18n/I18nContext";
 import { luckyWheelService } from "../services/luckyWheelService";
 import type { SpinPrize, SpinResult } from "../types/voucher";
 
@@ -204,6 +205,9 @@ function SpinButton({
     onSpin,
     onLoginClick,
 }: SpinButtonProps) {
+    const { locale } = useI18n();
+    const tr = (vi: string, en: string) => locale === "vi" ? vi : en;
+
     if (!isLoggedIn) {
         return (
             <div className="spin-button-container">
@@ -212,9 +216,9 @@ function SpinButton({
                     className="spin-btn spin-btn--login"
                     onClick={onLoginClick}
                 >
-                    <span>Đăng nhập để quay</span>
+                    <span>{tr("Đăng nhập để quay", "Log in to spin")}</span>
                 </button>
-                <p className="spin-hint">Đăng nhập tài khoản để nhận 1 lượt quay miễn phí mỗi ngày</p>
+                <p className="spin-hint">{tr("Đăng nhập tài khoản để nhận 1 lượt quay miễn phí mỗi ngày", "Log in to receive 1 free spin every day")}</p>
             </div>
         );
     }
@@ -234,21 +238,21 @@ function SpinButton({
                 {isSpinning ? (
                     <>
                         <span className="spin-loader" />
-                        <span>Đang quay thưởng...</span>
+                        <span>{tr("Đang quay thưởng...", "Spinning...")}</span>
                     </>
                 ) : remainingSpins > 0 ? (
                     <>
 
-                        <span>QUAY NGAY</span>
+                        <span>{tr("QUAY NGAY", "SPIN NOW")}</span>
                     </>
                 ) : (
                     <>
-                        <span>Đã quay hôm nay</span>
+                        <span>{tr("Đã quay hôm nay", "Already spun today")}</span>
                     </>
                 )}
             </button>
             <div className="spin-spins-left">
-                Lượt quay hôm nay: <strong>{remainingSpins}/1</strong>
+                {tr("Lượt quay hôm nay:", "Spins today:")} <strong>{remainingSpins}/1</strong>
             </div>
         </div>
     );
@@ -260,6 +264,8 @@ interface SpinCountdownProps {
 }
 
 function SpinCountdown({ nextSpinAt, onCountdownEnd }: SpinCountdownProps) {
+    const { locale } = useI18n();
+    const tr = (vi: string, en: string) => locale === "vi" ? vi : en;
     const calculateTime = useCallback(() => {
         if (!nextSpinAt) return null;
         const diff = new Date(nextSpinAt).getTime() - Date.now();
@@ -291,7 +297,7 @@ function SpinCountdown({ nextSpinAt, onCountdownEnd }: SpinCountdownProps) {
 
     return (
         <div className="spin-countdown">
-            <span className="spin-countdown__label">Lượt quay tiếp theo sau:</span>
+            <span className="spin-countdown__label">{tr("Lượt quay tiếp theo sau:", "Next spin in:")}</span>
             <div className="spin-countdown__timer">
                 <span className="timer-box">{pad(timeLeft.hours)}</span>
                 <span className="timer-colon">:</span>
@@ -299,7 +305,7 @@ function SpinCountdown({ nextSpinAt, onCountdownEnd }: SpinCountdownProps) {
                 <span className="timer-colon">:</span>
                 <span className="timer-box">{pad(timeLeft.seconds)}</span>
             </div>
-            <span className="spin-countdown__note">(Làm mới lúc 00:00 GMT+7)</span>
+            <span className="spin-countdown__note">({tr("Làm mới lúc 00:00 GMT+7", "Resets at 00:00 GMT+7")})</span>
         </div>
     );
 }
@@ -315,6 +321,8 @@ function SpinResultModal({
     onClose,
     onViewVouchers,
 }: SpinResultModalProps) {
+    const { locale } = useI18n();
+    const tr = (vi: string, en: string) => locale === "vi" ? vi : en;
     const [copied, setCopied] = useState(false);
 
     if (!result) return null;
@@ -339,17 +347,17 @@ function SpinResultModal({
                     type="button"
                     className="spin-modal__close"
                     onClick={onClose}
-                    aria-label="Đóng popup"
+                    aria-label={tr("Đóng popup", "Close dialog")}
                 >
                     ✕
                 </button>
 
                 <div className="spin-modal__header">
                     <div className="spin-modal__badge">
-                        {isWin ? " CHÚC MỪNG BẠN!" : " CHÚC BẠN MAY MẮN!"}
+                        {isWin ? tr("CHÚC MỪNG BẠN!", "CONGRATULATIONS!") : tr("CHÚC BẠN MAY MẮN!", "BETTER LUCK NEXT TIME!")}
                     </div>
                     <h2 className="spin-modal__title">
-                        {isWin ? prize.name : "Không trúng rồi!"}
+                        {isWin ? prize.name : tr("Không trúng rồi!", "No luck this time!")}
                     </h2>
                 </div>
 
@@ -357,11 +365,11 @@ function SpinResultModal({
                     {isWin ? (
                         <>
                             <p className="spin-modal__desc">
-                                Bạn vừa nhận được phần thưởng từ Vòng quay may mắn hằng ngày. Mã voucher đã được lưu tự động vào kho của bạn!
+                                {tr("Bạn vừa nhận được phần thưởng từ Vòng quay may mắn hằng ngày. Mã voucher đã được lưu tự động vào kho của bạn!", "You received a reward from the daily Lucky Wheel. The voucher has been automatically saved to your wallet!")}
                             </p>
                             {voucherCode && (
                                 <div className="voucher-code-box">
-                                    <span className="voucher-code-label">MÃ GIẢM GIÁ:</span>
+                                    <span className="voucher-code-label">{tr("MÃ GIẢM GIÁ:", "VOUCHER CODE:")}</span>
                                     <div className="voucher-code-row">
                                         <code className="voucher-code-text">{voucherCode}</code>
                                         <button
@@ -369,7 +377,7 @@ function SpinResultModal({
                                             className="voucher-copy-btn"
                                             onClick={handleCopy}
                                         >
-                                            {copied ? "✓ Đã chép" : "Sao chép"}
+                                            {copied ? tr("✓ Đã chép", "✓ Copied") : tr("Sao chép", "Copy")}
                                         </button>
                                     </div>
                                 </div>
@@ -377,7 +385,7 @@ function SpinResultModal({
                         </>
                     ) : (
                         <p className="spin-modal__desc">
-                            Hôm nay bạn chưa nhận được voucher. Đừng buồn nhé, lượt quay mới sẽ được làm mới vào lúc <strong>00:00</strong> đêm nay!
+                            {tr("Hôm nay bạn chưa nhận được voucher. Đừng buồn nhé, lượt quay mới sẽ được làm mới vào lúc", "You did not receive a voucher today. Don’t worry, your next spin will be available at")} <strong>00:00</strong> {tr("đêm nay!", " tonight!")}
                         </p>
                     )}
                 </div>
@@ -393,14 +401,14 @@ function SpinResultModal({
                                     onViewVouchers();
                                 }}
                             >
-                                 Xem kho voucher
+                                 {tr("Xem kho voucher", "View voucher wallet")}
                             </button>
                             <button
                                 type="button"
                                 className="spin-modal-btn spin-modal-btn--secondary"
                                 onClick={onClose}
                             >
-                                Đóng
+                                {tr("Đóng", "Close")}
                             </button>
                         </>
                     ) : (
@@ -409,7 +417,7 @@ function SpinResultModal({
                             className="spin-modal-btn spin-modal-btn--primary"
                             onClick={onClose}
                         >
-                            Đã hiểu
+                            {tr("Đã hiểu", "Got it")}
                         </button>
                     )}
                 </div>
@@ -424,6 +432,9 @@ interface LuckyWheelPageProps {
 
 export default function LuckyWheelPage({ initialTab = "wheel" }: LuckyWheelPageProps) {
     const { user } = useAuth();
+    const { locale } = useI18n();
+    const tr = (vi: string, en: string) => locale === "vi" ? vi : en;
+    const numberLocale = locale === "vi" ? "vi-VN" : "en-US";
     const navigate = useNavigate();
     const [, startTransition] = useTransition();
 
@@ -479,7 +490,7 @@ export default function LuckyWheelPage({ initialTab = "wheel" }: LuckyWheelPageP
             setRotation(finalRotation);
         } catch (err) {
             setIsSpinning(false);
-            setErrorMessage(err instanceof Error ? err.message : "Đã có lỗi xảy ra khi quay thưởng.");
+            setErrorMessage(err instanceof Error ? err.message : tr("Đã có lỗi xảy ra khi quay thưởng.", "An error occurred while spinning."));
         }
     };
 
@@ -497,9 +508,9 @@ export default function LuckyWheelPage({ initialTab = "wheel" }: LuckyWheelPageP
     return (
         <div className="lucky-page-container">
             <div className="lucky-page-header">
-                <h1 className="lucky-page-title">VÒNG QUAY MAY MẮN</h1>
+                <h1 className="lucky-page-title">{tr("VÒNG QUAY MAY MẮN", "LUCKY WHEEL")}</h1>
                 <p className="lucky-page-subtitle">
-                    Đăng nhập mỗi ngày để nhận ngay 1 lượt quay miễn phí. Cơ hội sở hữu voucher giảm tới <strong>50.000₫</strong> hoặc <strong>20%</strong> cho kho game bản quyền!
+                    {tr("Đăng nhập mỗi ngày để nhận ngay 1 lượt quay miễn phí. Cơ hội sở hữu voucher giảm tới", "Log in every day to get 1 free spin and a chance to win vouchers worth up to")} <strong>{locale === "vi" ? "50.000₫" : "50,000₫"}</strong> {tr("hoặc", "or")} <strong>20%</strong> {tr("cho kho game bản quyền!", " for licensed games!")}
                 </p>
             </div>
 
@@ -516,28 +527,28 @@ export default function LuckyWheelPage({ initialTab = "wheel" }: LuckyWheelPageP
                     className={`lucky-tab ${activeTab === "wheel" ? "lucky-tab--active" : ""}`}
                     onClick={() => setActiveTab("wheel")}
                 >
-                     Vòng quay
+                     {tr("Vòng quay", "Lucky Wheel")}
                 </button>
                 <button
                     type="button"
                     className={`lucky-tab ${activeTab === "vouchers" ? "lucky-tab--active" : ""}`}
                     onClick={() => setActiveTab("vouchers")}
                 >
-                     Kho voucher {userVouchers.length > 0 && <span className="tab-pill">{userVouchers.length}</span>}
+                     {tr("Kho voucher", "Vouchers")} {userVouchers.length > 0 && <span className="tab-pill">{userVouchers.length}</span>}
                 </button>
                 <button
                     type="button"
                     className={`lucky-tab ${activeTab === "history" ? "lucky-tab--active" : ""}`}
                     onClick={() => setActiveTab("history")}
                 >
-                     Lịch sử quay
+                     {tr("Lịch sử quay", "Spin History")}
                 </button>
                 <button
                     type="button"
                     className={`lucky-tab ${activeTab === "rules" ? "lucky-tab--active" : ""}`}
                     onClick={() => setActiveTab("rules")}
                 >
-                     Thể lệ & Tỷ lệ
+                     {tr("Thể lệ & Tỷ lệ", "Rules & Odds")}
                 </button>
             </div>
 
@@ -574,23 +585,23 @@ export default function LuckyWheelPage({ initialTab = "wheel" }: LuckyWheelPageP
             {activeTab === "vouchers" && (
                 <div className="lucky-card-section">
                     <div className="section-head">
-                        <h2>Kho Voucher Của Bạn</h2>
+                        <h2>{tr("Kho Voucher Của Bạn", "Your Voucher Wallet")}</h2>
                     </div>
 
                     {!user ? (
                         <div className="lucky-empty-state">
-                            <p>Bạn cần đăng nhập để xem kho voucher cá nhân.</p>
+                            <p>{tr("Bạn cần đăng nhập để xem kho voucher cá nhân.", "Please log in to view your voucher wallet.")}</p>
                             <button
                                 type="button"
                                 className="lucky-btn lucky-btn--primary"
                                 onClick={() => navigate("/login")}
                             >
-                                Đăng nhập ngay
+                                {tr("Đăng nhập ngay", "Log in now")}
                             </button>
                         </div>
                     ) : userVouchers.length === 0 ? (
                         <div className="lucky-empty-state">
-                            <p>Kho voucher của bạn hiện đang trống. Hãy quay vòng quay may mắn để nhận thưởng nhé!</p>
+                            <p>{tr("Kho voucher của bạn hiện đang trống. Hãy quay vòng quay may mắn để nhận thưởng nhé!", "Your voucher wallet is empty. Try the Lucky Wheel to win a reward!")}</p>
                             <button
                                 type="button"
                                 className="lucky-btn lucky-btn--primary"
@@ -604,12 +615,12 @@ export default function LuckyWheelPage({ initialTab = "wheel" }: LuckyWheelPageP
                             {userVouchers.map((v) => (
                                 <div key={v.id} className="voucher-item-card">
                                     <div className="voucher-item-badge">
-                                        {v.type === "PERCENT" ? `-${v.value}%` : `-${v.value.toLocaleString("vi-VN")}₫`}
+                                        {v.type === "PERCENT" ? `-${v.value}%` : locale === "vi" ? `-${v.value.toLocaleString(numberLocale)}₫` : `-${numberLocale === "en-US" ? "$" : ""}${v.value.toLocaleString(numberLocale)}`}
                                     </div>
                                     <div className="voucher-item-info">
                                         <h3 className="voucher-item-title">{v.name}</h3>
                                         <p className="voucher-item-sub">
-                                            Đơn tối thiểu {v.minOrderValue.toLocaleString("vi-VN")}₫
+                                            {tr("Đơn tối thiểu", "Minimum order")} {v.minOrderValue.toLocaleString(numberLocale)}₫
                                         </p>
                                         <div className="voucher-item-code-row">
                                             <code>{v.code}</code>
@@ -618,14 +629,14 @@ export default function LuckyWheelPage({ initialTab = "wheel" }: LuckyWheelPageP
                                                 className="voucher-copy-sm"
                                                 onClick={() => {
                                                     navigator.clipboard.writeText(v.code);
-                                                    alert(`Đã sao chép mã: ${v.code}`);
+                                                    alert(`${tr("Đã sao chép mã", "Code copied")}: ${v.code}`);
                                                 }}
                                             >
                                                 Sao chép
                                             </button>
                                         </div>
                                         <span className="voucher-item-exp">
-                                            Hạn dùng: {new Date(v.expiresAt).toLocaleDateString("vi-VN")}
+                                            {tr("Hạn dùng:", "Expires:")} {new Date(v.expiresAt).toLocaleDateString(numberLocale)}
                                         </span>
                                     </div>
                                     <button
@@ -645,32 +656,32 @@ export default function LuckyWheelPage({ initialTab = "wheel" }: LuckyWheelPageP
             {activeTab === "history" && (
                 <div className="lucky-card-section">
                     <div className="section-head">
-                        <h2>Lịch Sử Quay Thưởng</h2>
+                        <h2>{tr("Lịch Sử Quay Thưởng", "Spin History")}</h2>
                     </div>
 
                     {!user ? (
                         <div className="lucky-empty-state">
-                            <p>Vui lòng đăng nhập để xem lịch sử quay của bạn.</p>
+                            <p>{tr("Vui lòng đăng nhập để xem lịch sử quay của bạn.", "Please log in to view your spin history.")}</p>
                         </div>
                     ) : history.length === 0 ? (
                         <div className="lucky-empty-state">
-                            <p>Bạn chưa thực hiện lượt quay nào.</p>
+                            <p>{tr("Bạn chưa thực hiện lượt quay nào.", "You have not spun the wheel yet.")}</p>
                         </div>
                     ) : (
                         <div className="table-responsive">
                             <table className="lucky-table">
                                 <thead>
                                     <tr>
-                                        <th>Thời gian</th>
-                                        <th>Ngày (VN)</th>
-                                        <th>Phần thưởng</th>
-                                        <th>Mã Voucher</th>
+                                        <th>{tr("Thời gian", "Time")}</th>
+                                        <th>{tr("Ngày (VN)", "Date (VN)")}</th>
+                                        <th>{tr("Phần thưởng", "Reward")}</th>
+                                        <th>{tr("Mã Voucher", "Voucher Code")}</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {history.map((item) => (
                                         <tr key={item.id}>
-                                            <td>{new Date(item.createdAt).toLocaleString("vi-VN")}</td>
+                                            <td>{new Date(item.createdAt).toLocaleString(numberLocale)}</td>
                                             <td>{item.spinDate}</td>
                                             <td>
                                                 <span className={`prize-tag prize-tag--${item.prizeType.toLowerCase()}`}>
@@ -692,27 +703,27 @@ export default function LuckyWheelPage({ initialTab = "wheel" }: LuckyWheelPageP
             {activeTab === "rules" && (
                 <div className="lucky-card-section">
                     <div className="section-head">
-                        <h2>Thể Lệ & Tỷ Lệ Trúng Thưởng</h2>
+                        <h2>{tr("Thể Lệ & Tỷ Lệ Trúng Thưởng", "Rules & Winning Odds")}</h2>
                     </div>
 
                     <div className="rules-content">
-                        <h3>1. Quy định tham gia</h3>
+                        <h3>1. {tr("Quy định tham gia", "Participation Rules")}</h3>
                         <ul>
-                            <li>Mỗi tài khoản hợp lệ được tặng <strong>1 lượt quay miễn phí mỗi ngày</strong>.</li>
-                            <li>Lượt quay được làm mới tự động vào đúng <strong>00:00 hằng ngày theo giờ Việt Nam (GMT+7)</strong>.</li>
-                            <li>Lượt quay trong ngày không được bảo lưu hoặc cộng dồn sang ngày hôm sau nếu không sử dụng.</li>
-                            <li>Mọi hành vi gian lận hoặc can thiệp kỹ thuật sẽ bị vô hiệu hóa lượt quay và thu hồi voucher.</li>
+                            <li>{tr("Mỗi tài khoản hợp lệ được tặng", "Each eligible account receives")} <strong>{tr("1 lượt quay miễn phí mỗi ngày", "1 free spin per day")}</strong>.</li>
+                            <li>{tr("Lượt quay được làm mới tự động vào đúng", "The spin is automatically reset at exactly")} <strong>00:00 {tr("hằng ngày theo giờ Việt Nam", "every day, Vietnam time")} (GMT+7)</strong>.</li>
+                            <li>{tr("Lượt quay trong ngày không được bảo lưu hoặc cộng dồn sang ngày hôm sau nếu không sử dụng.", "Unused daily spins cannot be saved or carried over to the next day.")}</li>
+                            <li>{tr("Mọi hành vi gian lận hoặc can thiệp kỹ thuật sẽ bị vô hiệu hóa lượt quay và thu hồi voucher.", "Any fraud or technical tampering may result in the spin being invalidated and vouchers revoked.")}</li>
                         </ul>
 
-                        <h3>2. Danh sách phần thưởng & Tỷ lệ trúng</h3>
+                        <h3>2. {tr("Danh sách phần thưởng & Tỷ lệ trúng", "Rewards & Winning Odds")}</h3>
                         <div className="table-responsive">
                             <table className="lucky-table">
                                 <thead>
                                     <tr>
-                                        <th>Ô số</th>
-                                        <th>Phần thưởng</th>
-                                        <th>Loại</th>
-                                        <th>Tỷ lệ xác suất</th>
+                                        <th>{tr("Ô số", "Slot")}</th>
+                                        <th>{tr("Phần thưởng", "Reward")}</th>
+                                        <th>{tr("Loại", "Type")}</th>
+                                        <th>{tr("Tỷ lệ xác suất", "Probability")}</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -722,7 +733,7 @@ export default function LuckyWheelPage({ initialTab = "wheel" }: LuckyWheelPageP
                                             <td>
                                                 <strong>{p.name}</strong>
                                             </td>
-                                            <td>{p.type === "PERCENT" ? "Giảm theo %" : p.type === "FIXED" ? "Giảm tiền mặt" : "Không trúng"}</td>
+                                            <td>{p.type === "PERCENT" ? tr("Giảm theo %", "Percentage discount") : p.type === "FIXED" ? tr("Giảm tiền mặt", "Fixed amount discount") : tr("Không trúng", "No prize")}</td>
                                             <td>
                                                 <div className="prob-bar-container">
                                                     <span className="prob-text">{p.probability}%</span>
