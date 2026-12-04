@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
     ArrowLeft,
@@ -297,7 +297,7 @@ export default function GameDetail() {
         }
     }
 
-    function handleTimelineClick(e: React.MouseEvent<HTMLDivElement>) {
+    function handleTimelineClick(e: MouseEvent<HTMLDivElement>) {
         const totalDuration = duration || 30;
         const rect = e.currentTarget.getBoundingClientRect();
         const pos = (e.clientX - rect.left) / rect.width;
