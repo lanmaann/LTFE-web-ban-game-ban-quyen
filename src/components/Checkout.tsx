@@ -50,8 +50,7 @@ export default function Checkout() {
     const dispatch = useAppDispatch();
     const { user } = useAuth();
     const location = useLocation();
-    const { t, locale, formatPrice } = useI18n();
-    const isVi = locale === "vi";
+    const { t, formatPrice } = useI18n();
 
     const cartItems = useAppSelector(selectCartItems);
     const cartTotal = useAppSelector(selectCartTotal);
@@ -96,7 +95,7 @@ export default function Checkout() {
     const [cardErrors, setCardErrors] = useState<Record<string, string>>({});
 
     const [simulateFail] = useState(false);
-    const [processingStepText, setProcessingStepText] = useState("Đang kết nối cổng thanh toán an toàn...");
+    const [processingStepText, setProcessingStepText] = useState(t.checkout.connecting);
     const [createdOrder, setCreatedOrder] = useState<Order | null>(null);
     const [paymentError, setPaymentError] = useState<string | null>(null);
     const [isExecutingPayment, setIsExecutingPayment] = useState(false);
@@ -157,16 +156,16 @@ export default function Checkout() {
         const errors: Record<string, string> = {};
         const cleanedNumber = cardNumber.replace(/\s+/g, "");
         if (!cleanedNumber || cleanedNumber.length < 15) {
-            errors.cardNumber = "Vui lòng nhập số thẻ hợp lệ (16 chữ số).";
+            errors.cardNumber = t.checkout.cardNumberError;
         }
         if (!cardHolder.trim()) {
-            errors.cardHolder = "Vui lòng nhập tên in trên thẻ.";
+            errors.cardHolder = t.checkout.cardHolderError;
         }
         if (!cardExpiry.trim() || !/^\d{2}\/\d{2}$/.test(cardExpiry)) {
-            errors.cardExpiry = "Định dạng hết hạn phải là MM/YY.";
+            errors.cardExpiry = t.checkout.cardExpiryError;
         }
         if (!cardCvv.trim() || cardCvv.length < 3) {
-            errors.cardCvv = "CVV gồm 3-4 số.";
+            errors.cardCvv = t.checkout.cardCvvError;
         }
         setCardErrors(errors);
         return Object.keys(errors).length === 0;
@@ -184,26 +183,26 @@ export default function Checkout() {
         setPaymentError(null);
 
         try {
-            setProcessingStepText("Đang kết nối cổng thanh toán an toàn (SSL 256-bit)...");
+            setProcessingStepText(t.checkout.connectingSsl);
             await new Promise((res) => setTimeout(res, 600));
 
-            setProcessingStepText("Đang đối soát giá game và kiểm tra bản quyền...");
+            setProcessingStepText(t.checkout.validating);
             const validation = await orderService.validateCartAndPrices(
                 cartItems.map((ci) => ({ gameId: ci.game.id, clientPrice: ci.game.price })),
                 allGames
             );
 
             if (!validation.valid) {
-                throw new Error("Một hoặc nhiều tựa game không còn khả dụng trên hệ thống.");
+                throw new Error(t.checkout.unavailable);
             }
 
             await new Promise((res) => setTimeout(res, 600));
 
             if (simulateFail) {
-                throw new Error("Giao dịch bị ngân hàng từ chối hoặc phương thức thanh toán không phản hồi (Mô phỏng Sandbox).");
+                throw new Error(t.checkout.sandboxFail);
             }
 
-            setProcessingStepText("Giao dịch được xác nhận! Đang khởi tạo mã kích hoạt bản quyền...");
+            setProcessingStepText(t.checkout.confirmed);
             await new Promise((res) => setTimeout(res, 600));
 
             const orderPayload = {
@@ -238,7 +237,7 @@ export default function Checkout() {
 
             setStep("result");
         } catch (err: unknown) {
-            const message = err instanceof Error ? err.message : "Đã có lỗi trong quá trình xử lý giao dịch.";
+            const message = err instanceof Error ? err.message : t.checkout.transactionError;
             setPaymentError(message);
             setStep("result");
         } finally {
@@ -255,9 +254,7 @@ export default function Checkout() {
                     </div>
                     <h2 className="checkout-empty__title">{t.cart.empty}</h2>
                     <p className="checkout-empty__desc">
-                        {isVi
-                            ? "Giỏ hàng của bạn đang trống. Hãy chọn game bản quyền bạn muốn mua từ Cửa hàng!"
-                            : "Your cart is empty. Pick a game from the Store to checkout!"}
+                        {t.checkout.emptyCart}
                     </p>
                     <Link to="/store" className="checkout-btn checkout-btn--primary">
                         {t.library.viewStore}
@@ -273,7 +270,7 @@ export default function Checkout() {
                 <div className="checkout-header__title-group">
                     <h1 className="checkout-header__title">{t.checkout.title}</h1>
                     <p className="checkout-header__subtitle">
-                        {isVi ? "Tài khoản thụ hưởng:" : "Account:"} <strong>{user?.name}</strong> ({user?.email})
+                        {t.checkout.account} <strong>{user?.name}</strong> ({user?.email})
                     </p>
                 </div>
 
@@ -282,7 +279,7 @@ export default function Checkout() {
                         <div className="stepper-step__circle">
                             1
                         </div>
-                        <span className="stepper-step__label">{isVi ? "Rà soát" : "Review"}</span>
+                        <span className="stepper-step__label">{t.checkout.review}</span>
                     </div>
                     <div className="stepper-line" />
                     <div
@@ -302,7 +299,7 @@ export default function Checkout() {
                     <div className="stepper-line" />
                     <div className={`stepper-step ${step === "result" ? "stepper-step--active" : ""}`}>
                         <div className="stepper-step__circle">3</div>
-                        <span className="stepper-step__label">{isVi ? "Kết quả" : "Result"}</span>
+                        <span className="stepper-step__label">{t.checkout.result}</span>
                     </div>
                 </div>
             </div>
@@ -314,10 +311,9 @@ export default function Checkout() {
                             <div className="checkout-alert checkout-alert--warning" role="alert">
                                 <AlertCircle size={22} className="checkout-alert__icon" />
                                 <div className="checkout-alert__content">
-                                    <h4 className="checkout-alert__title">Cảnh báo: Bạn đã sở hữu game trong giỏ!</h4>
+                                    <h4 className="checkout-alert__title">{t.checkout.duplicateTitle}</h4>
                                     <p className="checkout-alert__text">
-                                        Hệ thống ATA Games cấp quyền vĩnh viễn theo tài khoản. Bạn đã sở hữu tựa game này
-                                        trong Thư viện và không cần thanh toán thêm lần nữa:
+                                        {t.checkout.duplicateText}
                                     </p>
                                     <ul className="checkout-alert__list">
                                         {cartItems
@@ -330,7 +326,7 @@ export default function Checkout() {
                                                         className="checkout-alert__remove-btn"
                                                         onClick={() => dispatch(removeFromCart(item.game.id))}
                                                     >
-                                                        <Trash2 size={13} /> Xóa khỏi đơn hàng
+                                                        <Trash2 size={13} /> {t.checkout.removeFromOrder}
                                                     </button>
                                                 </li>
                                             ))}
@@ -342,7 +338,7 @@ export default function Checkout() {
                         <div className="checkout-card">
                             <div className="checkout-card__header">
                                 <h2 className="checkout-card__title">
-                                    Danh sách game kỹ thuật số ({cartItems.length})
+                                    {t.checkout.digitalList(cartItems.length)}
                                 </h2>
                             </div>
 
@@ -362,7 +358,7 @@ export default function Checkout() {
                                                     <h3 className="checkout-item__title">{game.title}</h3>
                                                     {isOwned && (
                                                         <span className="checkout-badge checkout-badge--owned">
-                                                            Đã có trong Thư viện
+                                                            {t.checkout.alreadyOwned}
                                                         </span>
                                                     )}
                                                 </div>
@@ -371,7 +367,7 @@ export default function Checkout() {
                                                 </p>
                                                 <div className="checkout-item__digital-note">
                                                     <ShieldCheck size={14} />
-                                                    <span>Bản quyền kỹ thuật số · Số lượng: 1 key</span>
+                                                    <span>{t.checkout.digitalNote}</span>
                                                 </div>
                                             </div>
                                             <div className="checkout-item__price">
@@ -379,7 +375,7 @@ export default function Checkout() {
                                                     <del className="checkout-item__del">{formatPrice(game.originalPrice)}</del>
                                                 )}
                                                 <span className="checkout-item__final-price">
-                                                    {game.price === 0 ? "Miễn phí" : formatPrice(game.price)}
+                                                    {game.price === 0 ? t.checkout.free : formatPrice(game.price)}
                                                 </span>
                                             </div>
                                         </li>
@@ -391,11 +387,11 @@ export default function Checkout() {
                         <div className="checkout-notice">
                             <ShieldCheck size={20} className="checkout-notice__icon" />
                             <div className="checkout-notice__text">
-                                <strong>Cam kết quyền lợi game bản quyền:</strong>
+                                <strong>{t.checkout.benefitTitle}</strong>
                                 <ul>
-                                    <li>Mã kích hoạt (CD-Key) được tự động kích hoạt và lưu an toàn trong Thư viện game của bạn.</li>
-                                    <li>Không mất phí giao dịch (Phí thanh toán 0₫).</li>
-                                    <li>Chính sách hỗ trợ đổi trả / hoàn tiền trong vòng 14 ngày nếu chưa kích hoạt sử dụng.</li>
+                                    <li>{t.checkout.benefitKey}</li>
+                                    <li>{t.checkout.benefitFee}</li>
+                                    <li>{t.checkout.benefitRefund}</li>
                                 </ul>
                             </div>
                         </div>
@@ -403,31 +399,31 @@ export default function Checkout() {
 
                     <aside className="checkout-sidebar">
                         <div className="checkout-summary-card">
-                            <h3 className="checkout-summary-card__title">Tóm tắt đơn hàng</h3>
+                            <h3 className="checkout-summary-card__title">{t.checkout.orderSummary}</h3>
 
                             <div className="checkout-summary-card__rows">
                                 <div className="checkout-summary-card__row">
-                                    <span>Tạm tính ({cartItems.length} game)</span>
+                                    <span>{t.checkout.subtotalGames(cartItems.length)}</span>
                                     <span>{formatPrice(originalTotal)}</span>
                                 </div>
                                 {savings > 0 && (
                                     <div className="checkout-summary-card__row checkout-summary-card__row--saving">
-                                        <span>Khuyến mãi ATA Games</span>
+                                        <span>{t.checkout.promotion}</span>
                                         <span>- {formatPrice(savings)}</span>
                                     </div>
                                 )}
                                 <div className="checkout-summary-card__row">
-                                    <span>Phí thanh toán</span>
-                                    <span className="checkout-summary-card__free">0₫ (Miễn phí)</span>
+                                    <span>{t.checkout.paymentFee}</span>
+                                    <span className="checkout-summary-card__free">{t.checkout.noFee}</span>
                                 </div>
                                 <div className="checkout-summary-card__row">
-                                    <span>Hình thức nhận game</span>
-                                    <span>Trực tuyến (Thư viện game)</span>
+                                    <span>{t.checkout.deliveryMethod}</span>
+                                    <span>{t.checkout.onlineLibrary}</span>
                                 </div>
 
                                 {voucherDiscount > 0 && (
                                     <div className="checkout-summary-card__row checkout-summary-card__row--saving">
-                                        <span>Voucher ({appliedVoucher?.code})</span>
+                                        <span>{t.cart.voucher} ({appliedVoucher?.code})</span>
                                         <span>- {formatPrice(voucherDiscount)}</span>
                                     </div>
                                 )}
@@ -435,7 +431,7 @@ export default function Checkout() {
                                 <div className="checkout-summary-card__divider" />
 
                                 <div className="checkout-summary-card__row checkout-summary-card__row--total">
-                                    <span>Tổng thanh toán</span>
+                                    <span>{t.checkout.total}</span>
                                     <span className="checkout-summary-card__total-amount">
                                         {formatPrice(finalTotal)}
                                     </span>
@@ -446,7 +442,7 @@ export default function Checkout() {
                                     <div className="checkout-voucher-applied-box">
                                         <div className="voucher-applied-title">
                                             <Ticket size={15} />
-                                            <span>Voucher: <strong>{appliedVoucher.code}</strong> (-{formatPrice(voucherDiscount)})</span>
+                                            <span>{t.checkout.voucherApplied(appliedVoucher.code, formatPrice(voucherDiscount))}</span>
                                         </div>
                                         <button
                                             type="button"
@@ -456,14 +452,14 @@ export default function Checkout() {
                                                 localStorage.removeItem("ata-applied-voucher");
                                             }}
                                         >
-                                            Gỡ
+                                            {t.checkout.removeVoucher}
                                         </button>
                                     </div>
                                 ) : (
                                     <div className="checkout-voucher-form">
                                         <input
                                             type="text"
-                                            placeholder="Mã voucher..."
+                                            placeholder={t.checkout.voucherPlaceholder}
                                             value={voucherCodeInput}
                                             onChange={(e) => {
                                                 setVoucherCodeInput(e.target.value);
@@ -481,11 +477,11 @@ export default function Checkout() {
                                                     setVoucherError("");
                                                     localStorage.setItem("ata-applied-voucher", JSON.stringify(res.voucher));
                                                 } else {
-                                                    setVoucherError(res.error || "Mã không hợp lệ.");
+                                                    setVoucherError(res.error || t.checkout.invalidVoucher);
                                                 }
                                             }}
                                         >
-                                            Áp dụng
+                                            {t.checkout.apply}
                                         </button>
                                     </div>
                                 )}
@@ -498,18 +494,18 @@ export default function Checkout() {
                                 disabled={hasDuplicates || isCheckingDuplicates}
                                 onClick={() => setStep("payment_select")}
                             >
-                                <span>Tiếp tục chọn phương thức</span>
+                                <span>{t.checkout.continuePaymentMethod}</span>
                                 <ArrowRight size={18} />
                             </button>
 
                             {hasDuplicates && (
                                 <p className="checkout-summary-card__warn-msg">
-                                    Vui lòng xóa tựa game bạn đã sở hữu khỏi đơn hàng để tiếp tục.
+                                    {t.checkout.removeDuplicates}
                                 </p>
                             )}
 
                             <Link to="/cart" className="checkout-btn checkout-btn--ghost checkout-btn--full">
-                                <ArrowLeft size={16} /> Quay lại giỏ hàng
+                                <ArrowLeft size={16} /> {t.checkout.back}
                             </Link>
                         </div>
                     </aside>
@@ -521,7 +517,7 @@ export default function Checkout() {
                     <div className="checkout-main">
                         <div className="checkout-card">
                             <div className="checkout-card__header">
-                                <h2 className="checkout-card__title">Chọn phương thức thanh toán</h2>
+                                <h2 className="checkout-card__title">{t.checkout.selectPaymentMethod}</h2>
                             </div>
 
                             <div className="payment-methods-grid">
@@ -536,7 +532,7 @@ export default function Checkout() {
                                     <CreditCard size={28} className="payment-option__icon" />
                                     <div className="payment-option__info">
                                         <span className="payment-option__name">Visa / Mastercard</span>
-                                        <span className="payment-option__sub">Thẻ quốc tế (Sandbox Gateway)</span>
+                                        <span className="payment-option__sub">{t.checkout.internationalCard}</span>
                                     </div>
                                 </button>
 
@@ -550,8 +546,8 @@ export default function Checkout() {
                                     </div>
                                     <QrCode size={28} className="payment-option__icon" />
                                     <div className="payment-option__info">
-                                        <span className="payment-option__name">Chuyển khoản QR</span>
-                                        <span className="payment-option__sub">Quét mã VietQR / Ngân hàng</span>
+                                        <span className="payment-option__name">{t.checkout.qrTransfer}</span>
+                                        <span className="payment-option__sub">{t.checkout.qrBank}</span>
                                     </div>
                                 </button>
 
@@ -565,7 +561,7 @@ export default function Checkout() {
                                     </div>
                                     <Wallet size={28} className="payment-option__icon" />
                                     <div className="payment-option__info">
-                                        <span className="payment-option__name">Ví điện tử</span>
+                                        <span className="payment-option__name">{t.checkout.ewallet}</span>
                                         <span className="payment-option__sub">MoMo / VNPAY</span>
                                     </div>
                                 </button>
@@ -575,20 +571,20 @@ export default function Checkout() {
                                 {paymentMethod === "visa" && (
                                     <div className="payment-form">
                                         <div className="payment-form__header">
-                                            <h3 className="payment-form__title">Thông tin thẻ Visa / Mastercard</h3>
+                                            <h3 className="payment-form__title">{t.checkout.cardTitle}</h3>
                                             <button
                                                 type="button"
                                                 className="sandbox-fill-btn"
                                                 onClick={fillSandboxCard}
-                                                title="Tự động điền thông tin thẻ thử nghiệm Sandbox"
+                                                title={t.checkout.fillSandboxTitle}
                                             >
-                                                <Sparkles size={14} /> Điền thẻ Sandbox mẫu
+                                                <Sparkles size={14} /> {t.checkout.fillSandbox}
                                             </button>
                                         </div>
 
                                         <div className="form-group">
                                             <label htmlFor="card-number" className="form-label">
-                                                Số thẻ <span className="text-danger">*</span>
+                                                {t.checkout.cardNumber} <span className="text-danger">*</span>
                                             </label>
                                             <input
                                                 id="card-number"
@@ -606,7 +602,7 @@ export default function Checkout() {
 
                                         <div className="form-group">
                                             <label htmlFor="card-holder" className="form-label">
-                                                Tên in trên thẻ (không dấu) <span className="text-danger">*</span>
+                                                {t.checkout.cardHolder} <span className="text-danger">*</span>
                                             </label>
                                             <input
                                                 id="card-holder"
@@ -624,7 +620,7 @@ export default function Checkout() {
                                         <div className="form-row">
                                             <div className="form-group">
                                                 <label htmlFor="card-expiry" className="form-label">
-                                                    Hết hạn (MM/YY) <span className="text-danger">*</span>
+                                                    {t.checkout.cardExpiry} <span className="text-danger">*</span>
                                                 </label>
                                                 <input
                                                     id="card-expiry"
@@ -641,7 +637,7 @@ export default function Checkout() {
                                             </div>
                                             <div className="form-group">
                                                 <label htmlFor="card-cvv" className="form-label">
-                                                    Mã bảo mật CVV <span className="text-danger">*</span>
+                                                    {t.checkout.cardCvv} <span className="text-danger">*</span>
                                                 </label>
                                                 <input
                                                     id="card-cvv"
@@ -665,7 +661,7 @@ export default function Checkout() {
                                         <div className="qr-box">
                                             <div className="qr-box__timer">
                                                 <Clock size={15} />
-                                                <span>Mã QR hết hạn trong: <strong>{formatTimer(qrSecondsLeft)}</strong></span>
+                                                <span>{t.checkout.qrExpires} <strong>{formatTimer(qrSecondsLeft)}</strong></span>
                                             </div>
 
                                             <div className="qr-box__image-wrapper">
@@ -674,7 +670,7 @@ export default function Checkout() {
                                                     viewBox="0 0 200 200"
                                                     width="180"
                                                     height="180"
-                                                    aria-label="Mã QR VietQR thanh toán game"
+                                                    aria-label={t.checkout.qrAriaLabel}
                                                 >
                                                     <rect width="200" height="200" fill="#ffffff" rx="10" />
                                                     <rect x="20" y="20" width="45" height="45" fill="#0b1120" rx="4" />
@@ -704,30 +700,30 @@ export default function Checkout() {
                                                     <rect x="80" y="165" width="45" height="12" fill="#0b1120" />
                                                 </svg>
                                             </div>
-                                            <p className="qr-box__sub">Mở ứng dụng ngân hàng và quét mã để thanh toán</p>
+                                            <p className="qr-box__sub">{t.checkout.qrInstruction}</p>
                                         </div>
 
                                         <div className="qr-info-table">
                                             <div className="qr-info-table__row">
-                                                <span className="qr-info-table__label">Ngân hàng:</span>
+                                                <span className="qr-info-table__label">{t.checkout.bank}</span>
                                                 <strong className="qr-info-table__value">MB Bank (Quân Đội)</strong>
                                             </div>
                                             <div className="qr-info-table__row">
-                                                <span className="qr-info-table__label">Số tài khoản:</span>
+                                                <span className="qr-info-table__label">{t.checkout.accountNumber}</span>
                                                 <strong className="qr-info-table__value">0988 7766 5588</strong>
                                             </div>
                                             <div className="qr-info-table__row">
-                                                <span className="qr-info-table__label">Chủ tài khoản:</span>
+                                                <span className="qr-info-table__label">{t.checkout.accountHolder}</span>
                                                 <strong className="qr-info-table__value">CTY TNHH ATA GAMES</strong>
                                             </div>
                                             <div className="qr-info-table__row">
-                                                <span className="qr-info-table__label">Số tiền:</span>
+                                                <span className="qr-info-table__label">{t.checkout.amount}</span>
                                                 <strong className="qr-info-table__value text-primary">
                                                     {formatPrice(finalTotal)}
                                                 </strong>
                                             </div>
                                             <div className="qr-info-table__row">
-                                                <span className="qr-info-table__label">Nội dung CK:</span>
+                                                <span className="qr-info-table__label">{t.checkout.transferContent}</span>
                                                 <strong className="qr-info-table__value qr-info-table__code">
                                                     ATAGAME {user?.id.slice(-6).toUpperCase()}
                                                 </strong>
@@ -757,11 +753,10 @@ export default function Checkout() {
 
                                         <div className="ewallet-instruction">
                                             <p>
-                                                Thanh toán nhanh chóng và an toàn qua <strong>{ewalletProvider === "momo" ? "MoMo" : "VNPAY"}</strong>.
-                                                Hệ thống Sandbox sẽ tự động phê duyệt ngay khi bấm Tiếp tục.
+                                                {t.checkout.ewalletInstruction(ewalletProvider === "momo" ? "MoMo" : "VNPAY")}
                                             </p>
                                             <div className="ewallet-badge-tag">
-                                                <ShieldCheck size={16} /> Liên kết cổng chính thức & Sandbox Test
+                                                <ShieldCheck size={16} /> {t.checkout.officialSandbox}
                                             </div>
                                         </div>
                                     </div>
@@ -772,31 +767,31 @@ export default function Checkout() {
 
                     <aside className="checkout-sidebar">
                         <div className="checkout-summary-card">
-                            <h3 className="checkout-summary-card__title">Đơn hàng cần thanh toán</h3>
+                            <h3 className="checkout-summary-card__title">{t.checkout.orderToPay}</h3>
 
                             <div className="checkout-summary-card__rows">
                                 <div className="checkout-summary-card__row">
-                                    <span>Tạm tính</span>
+                                    <span>{t.checkout.subtotal}</span>
                                     <span>{formatPrice(originalTotal)}</span>
                                 </div>
                                 {savings > 0 && (
                                     <div className="checkout-summary-card__row checkout-summary-card__row--saving">
-                                        <span>Giảm giá</span>
+                                        <span>{t.checkout.discount}</span>
                                         <span>- {formatPrice(savings)}</span>
                                     </div>
                                 )}
                                 {voucherDiscount > 0 && (
                                     <div className="checkout-summary-card__row checkout-summary-card__row--saving">
-                                        <span>Voucher</span>
+                                        <span>{t.cart.voucher}</span>
                                         <span>- {formatPrice(voucherDiscount)}</span>
                                     </div>
                                 )}
                                 <div className="checkout-summary-card__row">
-                                    <span>Phí giao dịch</span>
+                                    <span>{t.checkout.transactionFee}</span>
                                     <span className="checkout-summary-card__free">0₫</span>
                                 </div>
                                 <div className="checkout-summary-card__row checkout-summary-card__row--total">
-                                    <span>Tổng số tiền</span>
+                                    <span>{t.checkout.totalAmount}</span>
                                     <span className="checkout-summary-card__total-amount">
                                         {formatPrice(finalTotal)}
                                     </span>
@@ -810,7 +805,7 @@ export default function Checkout() {
                                 onClick={handleExecutePayment}
                             >
                                 <Lock size={16} />
-                                <span>{isExecutingPayment ? "Đang xử lý..." : "Xác nhận & Thanh toán ngay"}</span>
+                                <span>{isExecutingPayment ? t.checkout.processingAction : t.checkout.confirmPay}</span>
                             </button>
 
                             <button
@@ -818,7 +813,7 @@ export default function Checkout() {
                                 className="checkout-btn checkout-btn--ghost checkout-btn--full"
                                 onClick={() => setStep("review")}
                             >
-                                <ArrowLeft size={16} /> Xem lại danh sách game
+                                <ArrowLeft size={16} /> {t.checkout.reviewItems}
                             </button>
                         </div>
                     </aside>
@@ -829,7 +824,7 @@ export default function Checkout() {
                 <div className="checkout-processing">
                     <div className="checkout-processing__card">
                         <RefreshCw size={44} className="checkout-processing__spinner" />
-                        <h2 className="checkout-processing__title">Đang xử lý giao dịch bản quyền</h2>
+                        <h2 className="checkout-processing__title">{t.checkout.processingTitle}</h2>
                         <p className="checkout-processing__desc">{processingStepText}</p>
                         <div className="checkout-processing__progress-bar">
                             <div className="checkout-processing__progress-fill" />
@@ -846,20 +841,20 @@ export default function Checkout() {
                                 <CheckCircle size={56} />
                             </div>
 
-                            <h2 className="checkout-result-card__title">Thanh toán đơn hàng thành công!</h2>
+                            <h2 className="checkout-result-card__title">{t.checkout.successTitle}</h2>
                             <div className="checkout-result-meta">
                                 <div>
-                                    <span className="checkout-result-meta__label">Mã đơn hàng:</span>
+                                    <span className="checkout-result-meta__label">{t.checkout.orderId}</span>
                                     <strong className="checkout-result-meta__value">{createdOrder.id}</strong>
                                 </div>
                                 <div>
-                                    <span className="checkout-result-meta__label">Phương thức:</span>
+                                    <span className="checkout-result-meta__label">{t.checkout.method}</span>
                                     <strong className="checkout-result-meta__value">
                                         {createdOrder.paymentMethod.toUpperCase()}
                                     </strong>
                                 </div>
                                 <div>
-                                    <span className="checkout-result-meta__label">Tổng thanh toán:</span>
+                                    <span className="checkout-result-meta__label">{t.checkout.totalAmount}</span>
                                     <strong className="checkout-result-meta__value text-primary">
                                         {formatPrice(createdOrder.totalAmount)}
                                     </strong>
@@ -867,7 +862,7 @@ export default function Checkout() {
                             </div>
                             <div className="order-games-box">
                                 <h3 className="order-games-box__title">
-                                  Game bản quyền đã sẵn sàng trong Thư viện:
+                                  {t.checkout.gamesReady}
                                 </h3>
                                 <ul className="order-games-list">
                                     {createdOrder.items.map((item) => (
@@ -875,11 +870,11 @@ export default function Checkout() {
                                             <div className="order-game-item__info">
                                                 <strong className="order-game-item__name">{item.title}</strong>
                                                 <span className="order-game-item__tag">
-                                                    Bản quyền kỹ thuật số · Số lượng: 1
+                                                    {t.checkout.digitalNote.replace("key", "")}
                                                 </span>
                                             </div>
                                             <span className="order-game-item__badge">
-                                                Đã thêm vào Thư viện
+                                                {t.checkout.alreadyOwned}
                                             </span>
                                         </li>
                                     ))}
@@ -888,16 +883,16 @@ export default function Checkout() {
 
                             <div className="checkout-result-actions">
                                 <Link to="/library" className="checkout-btn checkout-btn--primary">
-                                    <CheckCircle2 size={18} /> Đi tới Thư viện
+                                    <CheckCircle2 size={18} /> {t.checkout.library}
                                 </Link>
                                 <Link
                                     to={createdOrder ? `/orders?detail=${createdOrder.id}` : "/orders"}
                                     className="checkout-btn checkout-btn--secondary"
                                 >
-                                    <FileText size={18} /> Xem chi tiết đơn hàng
+                                    <FileText size={18} /> {t.checkout.viewOrder}
                                 </Link>
                                 <Link to="/store" className="checkout-btn checkout-btn--ghost">
-                                    Tiếp tục mua sắm
+                                    {t.checkout.continueShopping}
                                 </Link>
                             </div>
                         </div>
@@ -909,14 +904,13 @@ export default function Checkout() {
                                 <XCircle size={56} />
                             </div>
 
-                            <h2 className="checkout-result-card__title">Thanh toán không thành công</h2>
+                            <h2 className="checkout-result-card__title">{t.checkout.failedTitle}</h2>
                             <p className="checkout-result-card__desc">{paymentError}</p>
 
                             <div className="checkout-alert checkout-alert--danger">
                                 <AlertCircle size={20} />
                                 <div>
-                                    Đơn hàng chưa được thanh toán và tài khoản của bạn chưa bị trừ tiền. Bạn có thể thử
-                                    lại hoặc chọn phương thức thanh toán khác.
+                                    {t.checkout.failedNotice}
                                 </div>
                             </div>
 
@@ -929,10 +923,10 @@ export default function Checkout() {
                                         setStep("payment_select");
                                     }}
                                 >
-                                    <RefreshCw size={16} /> Thử lại thanh toán
+                                    <RefreshCw size={16} /> {t.checkout.retryPayment}
                                 </button>
                                 <Link to="/cart" className="checkout-btn checkout-btn--ghost">
-                                    <ArrowLeft size={16} /> Quay về Giỏ hàng
+                                    <ArrowLeft size={16} /> {t.checkout.backToCart}
                                 </Link>
                             </div>
                         </div>
