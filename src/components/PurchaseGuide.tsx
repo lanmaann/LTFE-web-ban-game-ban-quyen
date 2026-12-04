@@ -81,14 +81,16 @@ const getSteps = (isVi: boolean) => [
         details: isVi
             ? [
                   "Mở menu tài khoản, chọn Đơn hàng rồi mở đơn vừa hoàn tất để xem thông tin game và mã kích hoạt.",
-                  "Đọc yêu cầu nền tảng/khu vực của game; mở ứng dụng tương ứng và dùng chức năng kích hoạt sản phẩm.",
-                  "Nhập mã theo hướng dẫn của nền tảng. Không chia sẻ hoặc đăng công khai mã kích hoạt.",
+                  "Với Steam: mở ứng dụng Steam, chọn Trò chơi (Games) > Kích hoạt sản phẩm trên Steam (Activate a Product on Steam), rồi nhập CD-Key.",
+                  "Với PlayStation: trên PS5, mở Cài đặt > Người dùng và tài khoản > Tài khoản > Thanh toán và đăng ký > Đổi mã; trên PS4, mở PlayStation Store > Đổi mã (Redeem Codes).",
+                  "Chỉ nhập mã trên đúng nền tảng ghi ở trang game và bảo đảm mã/khu vực tương thích với tài khoản của bạn. Không chia sẻ hoặc đăng công khai mã kích hoạt.",
                   "Game đã mua cũng có thể xuất hiện trong Thư viện game của tài khoản.",
               ]
             : [
                   "Open your account menu, select Orders, and open the completed order to view the game details and activation key.",
-                  "Check the game's platform and region requirements. Open the corresponding app and use its product activation feature.",
-                  "Enter the key by following the platform's instructions. Do not share or publicly post your activation key.",
+                  "For Steam: open the Steam app, select Games > Activate a Product on Steam, then enter the CD-Key.",
+                  "For PlayStation: on PS5, go to Settings > Users and Accounts > Account > Payment and Subscriptions > Redeem Codes; on PS4, open PlayStation Store > Redeem Codes.",
+                  "Only redeem the key on the platform listed on the game page, and make sure its region is compatible with your account. Do not share or publicly post your activation key.",
                   "Your purchased game may also appear in your account's Game Library.",
               ],
     },
@@ -144,7 +146,9 @@ export default function PurchaseGuide() {
     const steps = getSteps(isVi);
     const faqs = getFaqs(isVi);
 
-    const [expanded, setExpanded] = useState<number[]>([]);
+    const [expanded, setExpanded] = useState<number[]>(() =>
+        window.location.hash === "#activation-guide" ? [3] : [],
+    );
     const [openFaq, setOpenFaq] = useState<number | null>(null);
     const [query, setQuery] = useState("");
     const [showTop, setShowTop] = useState(false);
@@ -153,6 +157,11 @@ export default function PurchaseGuide() {
         const onScroll = () => setShowTop(window.scrollY > 420);
         window.addEventListener("scroll", onScroll, { passive: true });
         return () => window.removeEventListener("scroll", onScroll);
+    }, []);
+
+    useEffect(() => {
+        if (window.location.hash !== "#activation-guide") return;
+        document.getElementById("activation-guide")?.scrollIntoView();
     }, []);
 
     const visibleFaqs = faqs
@@ -234,6 +243,7 @@ export default function PurchaseGuide() {
                                     <article
                                         className={`guide-step${isOpen ? " guide-step--open" : ""}`}
                                         key={step.title}
+                                        id={index === 3 ? "activation-guide" : undefined}
                                     >
                                         <button
                                             className="guide-step__toggle"

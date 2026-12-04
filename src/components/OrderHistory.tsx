@@ -29,6 +29,21 @@ export default function OrderHistory() {
     const { user } = useAuth();
     const { t, locale, formatPrice } = useI18n();
     const isVi = locale === "vi";
+    const dateLocale = isVi ? "vi-VN" : "en-US";
+    const translateRefundReason = (reason: string) => {
+        if (isVi) return reason;
+        if (reason.includes("Mua nhầm")) return "Bought the wrong game / no longer want to play";
+        if (reason.includes("Cấu hình")) return "Computer does not meet minimum requirements";
+        if (reason.includes("lỗi kỹ thuật")) return "Technical issue during installation or launch";
+        if (reason.includes("Lý do khác")) return "Other reason";
+        return reason;
+    };
+    const translateRefundResponse = (responseNote: string | undefined, totalAmount: number) => {
+        if (isVi) {
+            return responseNote || `Số tiền ${formatPrice(totalAmount)} đã được hoàn tất thủ tục hoàn trả về phương thức thanh toán ban đầu.`;
+        }
+        return "The refund request was accepted. The refund amount has been returned to your original payment method.";
+    };
     const [searchParams] = useSearchParams();
     const detailOrderId = searchParams.get("detail");
     const [orders, setOrders] = useState<Order[]>([]);
@@ -36,7 +51,9 @@ export default function OrderHistory() {
     const [selectedDetailOrder, setSelectedDetailOrder] = useState<Order | null>(null);
     const [copiedKeyId, setCopiedKeyId] = useState<string | null>(null);
     const [refundOrder, setRefundOrder] = useState<Order | null>(null);
-    const [refundReason, setRefundReason] = useState("Mua nhầm bản game / không muốn chơi nữa");
+    const [refundReason, setRefundReason] = useState(locale === "vi"
+        ? "Mua nhầm bản game / không muốn chơi nữa"
+        : "Bought the wrong game / no longer want to play");
     const [refundSuccessMsg, setRefundSuccessMsg] = useState("");
     const [refundErrorMsg, setRefundErrorMsg] = useState("");
     const [isSubmittingRefund, setIsSubmittingRefund] = useState(false);
@@ -69,6 +86,31 @@ export default function OrderHistory() {
         void loadOrders();
     }, [loadOrders]);
 
+    useEffect(() => {
+        setRefundReason((current) => {
+            if (isVi) {
+                if (current === "Bought the wrong game / no longer want to play")
+                    return "Mua nhầm bản game / không muốn chơi nữa";
+                if (current === "Computer does not meet minimum requirements")
+                    return "Cấu hình máy tính không đáp ứng";
+                if (current === "Technical issue during installation or launch")
+                    return "Gặp lỗi kỹ thuật khi cài đặt";
+                if (current === "Other reason")
+                    return "Lý do khác";
+                return current;
+            }
+            if (current === "Mua nhầm bản game / không muốn chơi nữa")
+                return "Bought the wrong game / no longer want to play";
+            if (current === "Cấu hình máy tính không đáp ứng")
+                return "Computer does not meet minimum requirements";
+            if (current === "Gặp lỗi kỹ thuật khi cài đặt")
+                return "Technical issue during installation or launch";
+            if (current === "Lý do khác")
+                return "Other reason";
+            return current;
+        });
+    }, [isVi]);
+
     const handleRefundSubmit = async () => {
         if (!refundOrder || !user) return;
 
@@ -83,7 +125,9 @@ export default function OrderHistory() {
                 refundReason
             );
 
-            setRefundSuccessMsg("Đã gửi yêu cầu hoàn tiền thành công! Yêu cầu của bạn đang được ban quản lý xem xét.");
+            setRefundSuccessMsg(isVi
+                ? "Đã gửi yêu cầu hoàn tiền thành công! Yêu cầu của bạn đang được ban quản lý xem xét."
+                : "Refund request submitted successfully! Your request is being reviewed by the administrators.");
             await loadOrders();
             if (selectedDetailOrder && selectedDetailOrder.id === refundOrder.id) {
                 const updatedList = await orderService.getUserOrders(user.id);
@@ -98,8 +142,12 @@ export default function OrderHistory() {
         } catch (err: unknown) {
             setRefundErrorMsg(
                 err instanceof Error
-                    ? err.message
-                    : "Không thể xử lý yêu cầu hoàn tiền."
+                    ? (isVi
+                        ? err.message
+                        : "Unable to process the refund request.")
+                    : (isVi
+                        ? "Không thể xử lý yêu cầu hoàn tiền."
+                        : "Unable to process the refund request.")
             );
         } finally {
             setIsSubmittingRefund(false);
@@ -127,38 +175,38 @@ export default function OrderHistory() {
             case "refunded":
                 return (
                     <span className="order-status-badge order-status-badge--refunded">
-                        <CheckCircle2 size={13} /> Đã hoàn tiền
+                        <CheckCircle2 size={13} /> {t.orders.status.refunded}
                     </span>
                 );
             case "refund_rejected":
                 return (
                     <span className="order-status-badge order-status-badge--rejected">
-                        <XCircle size={13} /> Từ chối hoàn tiền
+                        <XCircle size={13} /> {isVi ? "Từ chối hoàn tiền" : "Refund rejected"}
                     </span>
                 );
             case "refund_pending":
                 return (
                     <span className="order-status-badge order-status-badge--pending">
-                        <Clock size={13} /> Đang chờ duyệt
+                        <Clock size={13} /> {isVi ? "Đang chờ duyệt" : "Pending review"}
                     </span>
                 );
             case "failed":
                 return (
                     <span className="order-status-badge order-status-badge--failed">
-                        <AlertCircle size={13} /> Thất bại
+                        <AlertCircle size={13} /> {isVi ? "Thất bại" : "Failed"}
                     </span>
                 );
             case "pending":
                 return (
                     <span className="order-status-badge order-status-badge--pending">
-                        <Clock size={13} /> Đang xử lý
+                        <Clock size={13} /> {t.orders.status.pending}
                     </span>
                 );
             case "completed":
             default:
                 return (
                     <span className="order-status-badge order-status-badge--completed">
-                        <CheckCircle2 size={13} /> Hoàn tất
+                        <CheckCircle2 size={13} /> {isVi ? "Hoàn tất" : "Completed"}
                     </span>
                 );
         }
@@ -294,7 +342,7 @@ export default function OrderHistory() {
                                                 <div className="order-card__key-zone">
                                                     {isRefunded ? (
                                                         <span className="order-license-status order-license-status--revoked">
-                                                            {isVi ? "Đã thu hồi bản quyền" : "License revoked"}
+                                                            {isVi ? "Đã thu hồi" : "License revoked"}
                                                         </span>
                                                     ) : isRefundPending ? (
                                                         <span className="order-license-status order-license-status--pending">
@@ -302,7 +350,6 @@ export default function OrderHistory() {
                                                         </span>
                                                     ) : (
                                                         <span className="order-license-status order-license-status--active">
-                                                            <ShieldCheck size={13} /> {isVi ? "Bản quyền chính hãng" : "Official License"}
                                                         </span>
                                                     )}
                                                 </div>
@@ -321,19 +368,19 @@ export default function OrderHistory() {
                                             <CheckCircle2 size={16} />
                                             <div className="order-card__refund-details">
                                                 <strong className="order-card__refund-title">
-                                                    Đã hoàn tiền (Yêu cầu được chấp nhận)
+                                                    {t.orders.detail.refundedTitle}
                                                 </strong>
                                                 <p className="order-card__refund-msg">
-                                                    {order.refundResponseNote || `Số tiền ${formatPrice(order.totalAmount)} đã được hoàn tất thủ tục hoàn trả về phương thức thanh toán ban đầu.`}
+                                                    {translateRefundResponse(order.refundResponseNote, order.totalAmount)}
                                                 </p>
                                                 {order.refundReason && (
                                                     <span className="order-card__refund-reason">
-                                                        Lý do hoàn tiền: {order.refundReason}
+                                                        {t.orders.detail.refundReason} {translateRefundReason(order.refundReason)}
                                                     </span>
                                                 )}
                                                 {order.refundedAt && (
                                                     <span className="order-card__refund-time">
-                                                        Thời gian hoàn tất: {new Date(order.refundedAt).toLocaleString("vi-VN")}
+                                                        {t.orders.detail.refundedAt} {new Date(order.refundedAt).toLocaleString(dateLocale)}
                                                     </span>
                                                 )}
                                             </div>
@@ -345,19 +392,22 @@ export default function OrderHistory() {
                                             <XCircle size={16} />
                                             <div className="order-card__refund-details">
                                                 <strong className="order-card__refund-title">
-                                                    Yêu cầu hoàn tiền bị từ chối
+                                                    {t.orders.detail.rejectedTitle}
                                                 </strong>
                                                 <p className="order-card__refund-msg">
-                                                    <strong>Lý do từ chối:</strong> {order.refundRejectReason || "Mã CD-Key đã được kích hoạt trên hệ thống Steam và ghi nhận thời gian chơi đã vượt quá 2 giờ."}
+                                                    <strong>{t.orders.detail.rejectReason}</strong>{" "}
+                                                    {isVi
+                                                        ? (order.refundRejectReason || t.orders.detail.rejectReasonFallback)
+                                                        : t.orders.detail.rejectReasonFallback}
                                                 </p>
                                                 {order.refundReason && (
                                                     <span className="order-card__refund-reason">
-                                                        Lý do bạn yêu cầu: {order.refundReason}
+                                                        {t.orders.detail.youRequested} {translateRefundReason(order.refundReason)}
                                                     </span>
                                                 )}
                                                 {order.refundRejectedAt && (
                                                     <span className="order-card__refund-time">
-                                                        Thời gian phản hồi: {new Date(order.refundRejectedAt).toLocaleString("vi-VN")}
+                                                        {t.orders.detail.responseTime} {new Date(order.refundRejectedAt).toLocaleString(dateLocale)}
                                                     </span>
                                                 )}
                                             </div>
@@ -369,19 +419,19 @@ export default function OrderHistory() {
                                             <Clock size={16} />
                                             <div className="order-card__refund-details">
                                                 <strong className="order-card__refund-title">
-                                                    Đã gửi yêu cầu hoàn tiền (Đang chờ duyệt)
+                                                    {t.orders.detail.pendingTitle}
                                                 </strong>
                                                 <p className="order-card__refund-msg">
-                                                    Hệ thống đang kiểm tra điều kiện hoàn tiền. Thời gian phản hồi trong vòng 24 giờ làm việc.
+                                                    {t.orders.detail.pendingNote}
                                                 </p>
                                                 {order.refundReason && (
                                                     <span className="order-card__refund-reason">
-                                                        Lý do yêu cầu: {order.refundReason}
+                                                        {t.orders.detail.requestReason} {translateRefundReason(order.refundReason)}
                                                     </span>
                                                 )}
                                                 {order.refundRequestedAt && (
                                                     <span className="order-card__refund-time">
-                                                        Thời gian gửi: {new Date(order.refundRequestedAt).toLocaleString("vi-VN")}
+                                                        {t.orders.detail.requestTime} {new Date(order.refundRequestedAt).toLocaleString(dateLocale)}
                                                     </span>
                                                 )}
                                             </div>
@@ -424,13 +474,13 @@ export default function OrderHistory() {
 
                                         {isRefundPending && (
                                             <span className="order-refund-status-tag order-refund-status-tag--pending">
-                                                <Clock size={13} /> Đang chờ duyệt
+                                                <Clock size={13} /> {isVi ? "Đang chờ duyệt" : "Pending review"}
                                             </span>
                                         )}
 
                                         {isRefunded && (
                                             <span className="order-refund-status-tag order-refund-status-tag--refunded">
-                                                <CheckCircle2 size={13} /> Đã hoàn tiền
+                                                <CheckCircle2 size={13} /> {t.orders.detail.refunded}
                                             </span>
                                         )}
 
@@ -461,7 +511,7 @@ export default function OrderHistory() {
                         <div className="modal-box__header">
                             <div className="order-detail-header-info">
                                 <h3 className="modal-box__title">
-                                    <FileText size={20} /> Chi tiết đơn hàng #{selectedDetailOrder.id}
+                                    <FileText size={20} /> {t.orders.detail.title(selectedDetailOrder.id)}
                                 </h3>
                                 {renderStatusBadge(selectedDetailOrder.status)}
                             </div>
@@ -470,7 +520,7 @@ export default function OrderHistory() {
                                 type="button"
                                 className="modal-box__close"
                                 onClick={() => setSelectedDetailOrder(null)}
-                                aria-label="Đóng chi tiết đơn hàng"
+                                aria-label={t.orders.detail.closeDetail}
                             >
                                 ×
                             </button>
@@ -481,20 +531,20 @@ export default function OrderHistory() {
                                 <div className="order-detail-refund-banner order-detail-refund-banner--refunded">
                                     <div className="order-detail-refund-banner__header">
                                         <CheckCircle2 size={18} />
-                                        <strong>Đơn hàng đã được hoàn tiền (Yêu cầu được chấp nhận)</strong>
+                                        <strong>{t.orders.detail.refundedTitle}</strong>
                                     </div>
                                     <p className="order-detail-refund-banner__reason">
-                                        <strong>Lý do hoàn tiền:</strong>{" "}
-                                        {selectedDetailOrder.refundReason || "Theo yêu cầu người mua"}
+                                        <strong>{t.orders.detail.refundReason}</strong>{" "}
+                                        {translateRefundReason(selectedDetailOrder.refundReason || t.orders.detail.refundReasonFallback)}
                                     </p>
                                     {selectedDetailOrder.refundedAt && (
                                         <p className="order-detail-refund-banner__time">
-                                            <strong>Thời gian hoàn tất:</strong>{" "}
-                                            {new Date(selectedDetailOrder.refundedAt).toLocaleString("vi-VN")}
+                                            <strong>{t.orders.detail.refundedAt}</strong>{" "}
+                                            {new Date(selectedDetailOrder.refundedAt).toLocaleString(dateLocale)}
                                         </p>
                                     )}
                                     <span className="order-detail-refund-banner__note">
-                                        * Toàn bộ bản quyền game thuộc đơn hàng này đã được thu hồi và số tiền đã được hoàn trả về tài khoản ban đầu.
+                                        {t.orders.detail.refundedNote}
                                     </span>
                                 </div>
                             )}
@@ -503,25 +553,25 @@ export default function OrderHistory() {
                                 <div className="order-detail-refund-banner order-detail-refund-banner--rejected">
                                     <div className="order-detail-refund-banner__header">
                                         <XCircle size={18} />
-                                        <strong>Yêu cầu hoàn tiền bị từ chối</strong>
+                                        <strong>{t.orders.detail.rejectedTitle}</strong>
                                     </div>
                                     <p className="order-detail-refund-banner__reason">
-                                        <strong>Lý do từ chối:</strong>{" "}
-                                        {selectedDetailOrder.refundRejectReason || "Mã CD-Key đã được kích hoạt trên hệ thống Steam và ghi nhận thời gian chơi đã vượt quá 2 giờ theo chính sách."}
+                                        <strong>{t.orders.detail.rejectReason}</strong>{" "}
+                                        {selectedDetailOrder.refundRejectReason || t.orders.detail.rejectReasonFallback}
                                     </p>
                                     {selectedDetailOrder.refundReason && (
                                         <p className="order-detail-refund-banner__time">
-                                            <strong>Lý do bạn yêu cầu:</strong> {selectedDetailOrder.refundReason}
+                                            <strong>{t.orders.detail.youRequested}</strong> {translateRefundReason(selectedDetailOrder.refundReason)}
                                         </p>
                                     )}
                                     {selectedDetailOrder.refundRejectedAt && (
                                         <p className="order-detail-refund-banner__time">
-                                            <strong>Thời gian phản hồi:</strong>{" "}
-                                            {new Date(selectedDetailOrder.refundRejectedAt).toLocaleString("vi-VN")}
+                                            <strong>{t.orders.detail.responseTime}</strong>{" "}
+                                            {new Date(selectedDetailOrder.refundRejectedAt).toLocaleString(dateLocale)}
                                         </p>
                                     )}
                                     <span className="order-detail-refund-banner__note">
-                                        * Đơn hàng không đủ điều kiện hoàn tiền theo chính sách. Bạn vẫn giữ nguyên quyền sở hữu và kích hoạt tựa game này.
+                                        {t.orders.detail.rejectedNote}
                                     </span>
                                 </div>
                             )}
@@ -530,37 +580,37 @@ export default function OrderHistory() {
                                 <div className="order-detail-refund-banner order-detail-refund-banner--pending">
                                     <div className="order-detail-refund-banner__header">
                                         <Clock size={18} />
-                                        <strong>Yêu cầu hoàn tiền đang chờ xét duyệt</strong>
+                                        <strong>{t.orders.detail.pendingTitle}</strong>
                                     </div>
                                     <p className="order-detail-refund-banner__reason">
-                                        <strong>Lý do yêu cầu:</strong>{" "}
-                                        {selectedDetailOrder.refundReason || "Đang được xử lý"}
+                                        <strong>{t.orders.detail.requestReason}</strong>{" "}
+                                        {translateRefundReason(selectedDetailOrder.refundReason || t.orders.detail.processing)}
                                     </p>
                                     {selectedDetailOrder.refundRequestedAt && (
                                         <p className="order-detail-refund-banner__time">
-                                            <strong>Thời gian gửi yêu cầu:</strong>{" "}
-                                            {new Date(selectedDetailOrder.refundRequestedAt).toLocaleString("vi-VN")}
+                                            <strong>{t.orders.detail.requestTime}</strong>{" "}
+                                            {new Date(selectedDetailOrder.refundRequestedAt).toLocaleString(dateLocale)}
                                         </p>
                                     )}
                                     <span className="order-detail-refund-banner__note">
-                                        * Ban quản trị ATA Games đang kiểm tra điều kiện hoàn tiền và sẽ phản hồi trong vòng 24 giờ làm việc.
+                                        {t.orders.detail.pendingNote}
                                     </span>
 
                                     <div className="order-detail-demo-actions">
-                                        <span className="order-detail-demo-label">Thử nghiệm nhanh:</span>
+                                        <span className="order-detail-demo-label">{t.orders.detail.quickTest}</span>
                                         <button
                                             type="button"
                                             className="demo-btn demo-btn--approve"
                                             onClick={() => handleSimulateDecision(selectedDetailOrder.id, "approved")}
                                         >
-                                            <CheckCircle2 size={13} /> Chấp nhận hoàn tiền
+                                            <CheckCircle2 size={13} /> {t.orders.detail.approve}
                                         </button>
                                         <button
                                             type="button"
                                             className="demo-btn demo-btn--reject"
                                             onClick={() => handleSimulateDecision(selectedDetailOrder.id, "rejected")}
                                         >
-                                            <XCircle size={13} /> Từ chối hoàn tiền
+                                            <XCircle size={13} /> {t.orders.detail.reject}
                                         </button>
                                     </div>
                                 </div>
@@ -568,48 +618,48 @@ export default function OrderHistory() {
                           <div className="order-detail-columns">
                                 <div className="order-detail-card">
                                     <h4 className="order-detail-card__title">
-                                        <User size={16} /> Thông tin khách hàng & Tài khoản
+                                        <User size={16} /> {t.orders.detail.customerTitle}
                                     </h4>
                                     <div className="order-detail-fields">
                                         <div className="order-detail-field">
-                                            <span className="order-detail-field__label">Họ tên:</span>
+                                            <span className="order-detail-field__label">{t.orders.detail.name}</span>
                                             <strong className="order-detail-field__value">
-                                                {selectedDetailOrder.userName || user?.name || "Khách hàng ATA Games"}
+                                                {selectedDetailOrder.userName || user?.name || t.orders.detail.customerFallback}
                                             </strong>
                                         </div>
                                         <div className="order-detail-field">
-                                            <span className="order-detail-field__label">Email tài khoản:</span>
+                                            <span className="order-detail-field__label">{t.orders.detail.email}</span>
                                             <span className="order-detail-field__value">
-                                                {selectedDetailOrder.userEmail || user?.email || "Chưa cung cấp"}
+                                                {selectedDetailOrder.userEmail || user?.email || t.orders.detail.notProvided}
                                             </span>
                                         </div>
                                         <div className="order-detail-field">
-                                            <span className="order-detail-field__label">Mã User ID:</span>
+                                            <span className="order-detail-field__label">{t.orders.detail.userId}</span>
                                             <span className="order-detail-field__value code-font">
                                                 {selectedDetailOrder.userId}
                                             </span>
                                         </div>
                                         <div className="order-detail-field">
-                                            <span className="order-detail-field__label">Thời gian tạo đơn:</span>
+                                            <span className="order-detail-field__label">{t.orders.detail.createdAt}</span>
                                             <span className="order-detail-field__value">
-                                                {new Date(selectedDetailOrder.createdAt).toLocaleString("vi-VN")}
+                                                {new Date(selectedDetailOrder.createdAt).toLocaleString(dateLocale)}
                                             </span>
                                         </div>
                                         <div className="order-detail-field">
-                                            <span className="order-detail-field__label">Phương thức nhận:</span>
+                                            <span className="order-detail-field__label">{t.orders.detail.receiveMethod}</span>
                                             <span className="order-detail-field__value highlight-badge">
-                                                <ShieldCheck size={13} /> Bản quyền kỹ thuật số (Kích hoạt tự động)
+                                                <ShieldCheck size={13} /> {t.orders.detail.digitalLicense}
                                             </span>
                                         </div>
                                     </div>
                                 </div>
                                <div className="order-detail-card">
                                     <h4 className="order-detail-card__title">
-                                        <CreditCard size={16} /> Chi tiết thanh toán & Bảo mật
+                                        <CreditCard size={16} /> {t.orders.detail.paymentTitle}
                                     </h4>
                                     <div className="order-detail-fields">
                                         <div className="order-detail-field">
-                                            <span className="order-detail-field__label">Phương thức:</span>
+                                            <span className="order-detail-field__label">{t.orders.detail.method}</span>
                                             <span className="order-detail-field__value">
                                                 {getPaymentBadge(selectedDetailOrder.paymentMethod)}
                                             </span>
@@ -618,15 +668,15 @@ export default function OrderHistory() {
                                         {selectedDetailOrder.paymentMethod === "visa" && (
                                             <>
                                                 <div className="order-detail-field">
-                                                    <span className="order-detail-field__label">Số thẻ thanh toán:</span>
+                                                    <span className="order-detail-field__label">{t.orders.detail.cardNumber}</span>
                                                     <span className="order-detail-field__value code-font">
                                                         •••• •••• •••• {selectedDetailOrder.paymentDetails?.cardLast4 || "8888"}
                                                     </span>
                                                 </div>
                                                 <div className="order-detail-field">
-                                                    <span className="order-detail-field__label">Tên in trên thẻ:</span>
+                                                    <span className="order-detail-field__label">{t.orders.detail.cardHolder}</span>
                                                     <span className="order-detail-field__value">
-                                                        {selectedDetailOrder.paymentDetails?.cardHolder || "CHỦ THẺ"}
+                                                        {selectedDetailOrder.paymentDetails?.cardHolder || t.orders.detail.cardHolderFallback}
                                                     </span>
                                                 </div>
                                             </>
@@ -635,15 +685,15 @@ export default function OrderHistory() {
                                         {selectedDetailOrder.paymentMethod === "qr" && (
                                             <>
                                                 <div className="order-detail-field">
-                                                    <span className="order-detail-field__label">Mã chuẩn VietQR:</span>
+                                                    <span className="order-detail-field__label">{t.orders.detail.vietQrCode}</span>
                                                     <span className="order-detail-field__value code-font">
                                                         {selectedDetailOrder.paymentDetails?.qrTransactionCode || "VQR-PAY"}
                                                     </span>
                                                 </div>
                                                 <div className="order-detail-field">
-                                                    <span className="order-detail-field__label">Hình thức xử lý:</span>
+                                                    <span className="order-detail-field__label">{t.orders.detail.processingType}</span>
                                                     <span className="order-detail-field__value">
-                                                        Chuyển khoản liên ngân hàng 24/7 NAPAS
+                                                        {t.orders.detail.napas}
                                                     </span>
                                                 </div>
                                             </>
@@ -652,32 +702,32 @@ export default function OrderHistory() {
                                         {selectedDetailOrder.paymentMethod === "ewallet" && (
                                             <>
                                                 <div className="order-detail-field">
-                                                    <span className="order-detail-field__label">Ví điện tử:</span>
+                                                    <span className="order-detail-field__label">{t.orders.detail.wallet}</span>
                                                     <span className="order-detail-field__value">
-                                                        {selectedDetailOrder.paymentDetails?.walletType?.toUpperCase() || "VÍ ĐIỆN TỬ"}
+                                                        {selectedDetailOrder.paymentDetails?.walletType?.toUpperCase() || t.orders.detail.walletFallback}
                                                     </span>
                                                 </div>
                                                 <div className="order-detail-field">
-                                                    <span className="order-detail-field__label">Xác thực:</span>
+                                                    <span className="order-detail-field__label">{t.orders.detail.authentication}</span>
                                                     <span className="order-detail-field__value">
-                                                        Ứng dụng liên kết bảo mật
+                                                        {t.orders.detail.secureApp}
                                                     </span>
                                                 </div>
                                             </>
                                         )}
 
                                         <div className="order-detail-field">
-                                            <span className="order-detail-field__label">Thời gian giao dịch:</span>
+                                            <span className="order-detail-field__label">{t.orders.detail.transactionTime}</span>
                                             <span className="order-detail-field__value">
                                                 {selectedDetailOrder.paymentDetails?.paidAt
-                                                    ? new Date(selectedDetailOrder.paymentDetails.paidAt).toLocaleString("vi-VN")
-                                                    : new Date(selectedDetailOrder.createdAt).toLocaleString("vi-VN")}
+                                                    ? new Date(selectedDetailOrder.paymentDetails.paidAt).toLocaleString(dateLocale)
+                                                    : new Date(selectedDetailOrder.createdAt).toLocaleString(dateLocale)}
                                             </span>
                                         </div>
                                         <div className="order-detail-field">
-                                            <span className="order-detail-field__label">Trạng thái bảo mật:</span>
+                                            <span className="order-detail-field__label">{t.orders.detail.securityStatus}</span>
                                             <span className="order-detail-field__value payment-success-tag">
-                                                <CheckCircle2 size={13} /> {selectedDetailOrder.status === "refunded" ? "Đã hoàn tiền" : "Xác thực SSL 256-bit Sandbox"}
+                                                <CheckCircle2 size={13} /> {selectedDetailOrder.status === "refunded" ? t.orders.detail.refunded : t.orders.detail.sslVerified}
                                             </span>
                                         </div>
                                     </div>
@@ -686,17 +736,17 @@ export default function OrderHistory() {
                             <div className="order-detail-products">
                                 <div className="order-detail-products__header">
                                     <h4 className="order-detail-section-title">
-                                        <Gamepad2 size={16} /> Danh sách game bản quyền ({selectedDetailOrder.items.length})
+                                        <Gamepad2 size={16} /> {t.orders.detail.gamesTitle(selectedDetailOrder.items.length)}
                                     </h4>
                                     <span className="order-detail-products__sub">
-                                        Mã CD-Key kích hoạt riêng cho tài khoản
+                                        {t.orders.detail.cdKeySubtitle}
                                     </span>
                                 </div>
 
                                 <div className="order-detail-key-notice">
                                     <Key size={16} />
                                     <span>
-                                        Mã kích hoạt CD-Key chính hãng được cấp trực tiếp cho đơn hàng này. Bạn có thể sao chép mã để kích hoạt hoặc vào <strong>Thư viện game</strong> để khởi chạy.
+                                        {t.orders.detail.cdKeyNotice}
                                     </span>
                                 </div>
 
@@ -704,11 +754,11 @@ export default function OrderHistory() {
                                     <table className="order-detail-table">
                                         <thead>
                                             <tr>
-                                                <th>Tựa game</th>
-                                                <th>Mã kích hoạt (CD-Key)</th>
-                                                <th>Giấy phép</th>
-                                                <th>Số lượng</th>
-                                                <th className="text-right">Giá bán</th>
+                                                <th>{t.orders.detail.gameTitle}</th>
+                                                <th>{t.orders.detail.activationCode}</th>
+                                                <th>{t.orders.detail.license}</th>
+                                                <th>{t.orders.detail.quantity}</th>
+                                                <th className="text-right">{t.orders.detail.salePrice}</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -738,7 +788,7 @@ export default function OrderHistory() {
                                                         <td className="order-detail-key-cell">
                                                             {isRevoked ? (
                                                                 <span className="order-key-revoked-label">
-                                                                    Mã đã vô hiệu hóa
+                                                                    {t.orders.detail.keyRevoked}
                                                                 </span>
                                                             ) : (
                                                                 <div className="order-detail-key-box">
@@ -749,16 +799,16 @@ export default function OrderHistory() {
                                                                         type="button"
                                                                         className="order-detail-copy-btn"
                                                                         onClick={() => void handleCopyKey(cdKey, item.gameId)}
-                                                                        title="Sao chép mã CD-Key"
-                                                                        aria-label={`Sao chép mã CD-Key ${item.title}`}
+                                                                        title={t.orders.detail.copyKeyTitle}
+                                                                        aria-label={t.orders.detail.copyKey(item.title)}
                                                                     >
                                                                         {copiedKeyId === item.gameId ? (
                                                                             <>
-                                                                                <Check size={12} /> Đã chép
+                                                                                <Check size={12} /> {t.orders.detail.copied}
                                                                             </>
                                                                         ) : (
                                                                             <>
-                                                                                <Copy size={12} /> Sao chép
+                                                                                <Copy size={12} /> {t.orders.detail.copy}
                                                                             </>
                                                                         )}
                                                                     </button>
@@ -768,11 +818,11 @@ export default function OrderHistory() {
                                                         <td>
                                                             {isRevoked ? (
                                                                 <span className="order-license-status order-license-status--revoked">
-                                                                    Đã thu hồi
+                                                                    {t.orders.detail.revoked}
                                                                 </span>
                                                             ) : (
                                                                 <span className="order-license-status order-license-status--active">
-                                                                    <ShieldCheck size={13} /> Chính hãng
+                                                                    <ShieldCheck size={13} /> {t.orders.detail.official}
                                                                 </span>
                                                             )}
                                                         </td>
@@ -784,7 +834,7 @@ export default function OrderHistory() {
                                                                 </span>
                                                             )}
                                                             <strong className="order-detail-item-price">
-                                                                {item.price === 0 ? "Miễn phí" : formatPrice(item.price)}
+                                                                {item.price === 0 ? t.common.free : formatPrice(item.price)}
                                                             </strong>
                                                         </td>
                                                     </tr>
@@ -796,21 +846,21 @@ export default function OrderHistory() {
                             </div>
                             <div className="order-detail-summary-card">
                                 <div className="order-detail-summary-row">
-                                    <span>Tạm tính ({selectedDetailOrder.items.length} game):</span>
+                                    <span>{t.orders.detail.subtotal(selectedDetailOrder.items.length)}</span>
                                     <span>{formatPrice(selectedDetailOrder.subtotal)}</span>
                                 </div>
                                 {selectedDetailOrder.discount > 0 && (
                                     <div className="order-detail-summary-row order-detail-summary-row--discount">
-                                        <span>Khuyến mãi giảm giá:</span>
+                                        <span>{t.orders.detail.discount}</span>
                                         <span>-{formatPrice(selectedDetailOrder.discount)}</span>
                                     </div>
                                 )}
                                 <div className="order-detail-summary-row">
-                                    <span>Phí giao dịch:</span>
-                                    <span className="free-text">0₫ (Miễn phí)</span>
+                                    <span>{t.orders.detail.transactionFee}</span>
+                                    <span className="free-text">{t.orders.detail.free}</span>
                                 </div>
                                 <div className="order-detail-summary-row order-detail-summary-row--total">
-                                    <strong>Tổng cộng đơn hàng:</strong>
+                                    <strong>{t.orders.detail.grandTotal}</strong>
                                     <strong className="order-detail-total-amount">
                                         {formatPrice(selectedDetailOrder.totalAmount)}
                                     </strong>
@@ -819,6 +869,13 @@ export default function OrderHistory() {
                         </div>
 
                         <div className="modal-box__footer order-detail-modal-footer">
+                            <Link
+                                to="/support/purchase-guide#activation-guide"
+                                className="checkout-btn checkout-btn--secondary"
+                            >
+                                <Key size={15} /> {t.orders.detail.activationGuide}
+                            </Link>
+
                             {selectedDetailOrder.status === "completed" && (() => {
                                 const days =
                                     (currentTime - new Date(selectedDetailOrder.createdAt).getTime()) /
@@ -834,7 +891,7 @@ export default function OrderHistory() {
                                                 setRefundOrder(ord);
                                             }}
                                         >
-                                            <RotateCcw size={14} /> Gửi yêu cầu hoàn tiền
+                                            <RotateCcw size={14} /> {t.orders.detail.requestRefund}
                                         </button>
                                     );
                                 }
@@ -847,7 +904,7 @@ export default function OrderHistory() {
                                     className="checkout-btn checkout-btn--primary"
                                     onClick={() => setSelectedDetailOrder(null)}
                                 >
-                                    <Gamepad2 size={15} /> Đến Thư viện game
+                                    <Gamepad2 size={15} /> {t.orders.detail.goLibrary}
                                 </Link>
                             )}
 
@@ -856,7 +913,7 @@ export default function OrderHistory() {
                                 className="checkout-btn checkout-btn--ghost"
                                 onClick={() => setSelectedDetailOrder(null)}
                             >
-                                Đóng
+                                {t.orders.detail.close}
                             </button>
                         </div>
                     </div>
@@ -867,7 +924,7 @@ export default function OrderHistory() {
                     <div className="modal-box">
                         <div className="modal-box__header">
                             <h3 className="modal-box__title">
-                                Yêu cầu hoàn tiền đơn hàng {refundOrder.id}
+                                {t.orders.detail.refundModalTitle(refundOrder.id)}
                             </h3>
 
                             <button
@@ -890,14 +947,14 @@ export default function OrderHistory() {
                                 />
                                 <div className="checkout-notice__text">
                                     <strong>
-                                        Chính sách hoàn tiền game bản quyền:
+                                        {t.orders.detail.refundPolicy}
                                     </strong>
                                     <ul>
                                         <li>
-                                            Áp dụng hoàn tiền trong vòng 14 ngày kể từ thời điểm thanh toán đơn hàng.
+                                            {t.orders.detail.refundPolicy1}
                                         </li>
                                         <li>
-                                            Sau khi hoàn tiền, quyền sở hữu tựa game và bản quyền sẽ được thu hồi khỏi Thư viện game.
+                                            {t.orders.detail.refundPolicy2}
                                         </li>
                                     </ul>
                                 </div>
@@ -905,7 +962,7 @@ export default function OrderHistory() {
 
                             <div className="form-group">
                                 <label className="form-label">
-                                    Chọn lý do hoàn tiền:
+                                    {t.orders.detail.chooseReason}
                                 </label>
 
                                 <select
@@ -913,16 +970,16 @@ export default function OrderHistory() {
                                     value={refundReason}
                                     onChange={(e) => setRefundReason(e.target.value)}
                                 >
-                                    <option value="Mua nhầm bản game / không muốn chơi nữa">
-                                        Mua nhầm bản game / không muốn chơi nữa
+                                    <option value={isVi ? "Mua nhầm bản game / không muốn chơi nữa" : "Bought the wrong game / no longer want to play"}>
+                                        {t.orders.detail.reasonWrong}
                                     </option>
-                                    <option value="Cấu hình máy tính không đáp ứng">
-                                        Cấu hình máy tính không đáp ứng cấu hình tối thiểu
+                                    <option value={isVi ? "Cấu hình máy tính không đáp ứng" : "Computer does not meet minimum requirements"}>
+                                        {t.orders.detail.reasonSpecs}
                                     </option>
-                                    <option value="Gặp lỗi kỹ thuật khi cài đặt">
-                                        Gặp sự cố lỗi kỹ thuật khi cài đặt hoặc khởi động
+                                    <option value={isVi ? "Gặp lỗi kỹ thuật khi cài đặt" : "Technical issue during installation or launch"}>
+                                        {t.orders.detail.reasonTechnical}
                                     </option>
-                                    <option value="Lý do khác">Lý do khác</option>
+                                    <option value={isVi ? "Lý do khác" : "Other reason"}>{t.orders.detail.reasonOther}</option>
                                 </select>
                             </div>
 
@@ -946,7 +1003,7 @@ export default function OrderHistory() {
                                 onClick={() => setRefundOrder(null)}
                                 disabled={isSubmittingRefund}
                             >
-                                Hủy bỏ
+                                {t.orders.detail.cancel}
                             </button>
 
                             <button
@@ -956,8 +1013,8 @@ export default function OrderHistory() {
                                 disabled={isSubmittingRefund}
                             >
                                 {isSubmittingRefund
-                                    ? "Đang gửi yêu cầu..."
-                                    : "Gửi yêu cầu hoàn tiền"}
+                                    ? t.orders.detail.sending
+                                    : t.orders.detail.sendRequest}
                             </button>
                         </div>
                     </div>
