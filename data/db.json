@@ -654,6 +654,12 @@
         "1151640",
         "1328670"
       ]
+    },
+    {
+      "name": "Nguyễn Phạm Lan Anh",
+      "email": "lanmaan16@gmail.com",
+      "password": "123456",
+      "id": "bUBDClgaoMA"
     }
   ],
   "orders": [
@@ -903,5 +909,7 @@
       "updatedAt": "2026-11-08T05:35:53.194Z"
     }
   ],
+  "questions": [],
+  "support": {},
   "$schema": "./node_modules/json-server/schema.json"
 }
