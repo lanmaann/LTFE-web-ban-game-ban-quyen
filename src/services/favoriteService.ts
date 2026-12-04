@@ -19,6 +19,7 @@ export const favoriteService = {
             const exists = current.includes(gameId);
             const updated = exists ? current.filter((id) => id !== gameId) : [...current, gameId];
             window.localStorage.setItem(`${FAVORITES_PREFIX}${userId}`, JSON.stringify(updated));
+            window.dispatchEvent(new Event("ata-favorites-updated"));
             return updated;
         } catch (_err) {
             void _err;

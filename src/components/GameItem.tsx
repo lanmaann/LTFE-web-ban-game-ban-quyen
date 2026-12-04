@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import { Check, Heart, MoreHorizontal, ShoppingCart, Star } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { AlertCircle, Check, CheckCircle2, Heart, MoreHorizontal, ShoppingCart, Star } from "lucide-react";
 import type { Game } from "../types/game";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { addToCart, selectIsInCart } from "../store/cartSlice";
 import { useAuth } from "../auth/useAuth";
 import { favoriteService } from "../services/favoriteService";
-import { useNavigate } from "react-router-dom";
 import { salesService } from "../services/salesService";
 import { useI18n } from "../i18n/I18nContext";
 import { getLocalizedGame } from "../i18n/productI18n";
@@ -51,7 +51,13 @@ export default function GameItem({ game }: GameItemProps) {
     const { user } = useAuth();
     const { t, formatPrice, locale } = useI18n();
     const localizedGame = useMemo(() => getLocalizedGame(game, locale), [game, locale]);
+    const favKey = `${user?.id ?? ""}:${game.id}`;
+    const [prevFavKey, setPrevFavKey] = useState(favKey);
     const [isFavorite, setIsFavorite] = useState(() => !!user && favoriteService.isFavorite(user.id, game.id));
+    if (prevFavKey !== favKey) {
+        setPrevFavKey(favKey);
+        setIsFavorite(!!user && favoriteService.isFavorite(user.id, game.id));
+    }
     const salesCount = salesService.getSalesCount(game.id);
     const isInCart = useAppSelector(selectIsInCart(game.id));
     const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -61,6 +67,7 @@ export default function GameItem({ game }: GameItemProps) {
     const [cardImageIndex, setCardImageIndex] = useState(0);
 
     const cardRef = useRef<HTMLElement>(null);
+    const toastId = useId();
     const addedTimerRef = useRef<number | undefined>(undefined);
     const hoverTimerRef = useRef<number | undefined>(undefined);
     const leaveTimerRef = useRef<number | undefined>(undefined);
@@ -70,7 +77,11 @@ export default function GameItem({ game }: GameItemProps) {
     const isFree = game.price === 0;
 
     useEffect(() => {
-        setIsFavorite(!!user && favoriteService.isFavorite(user.id, game.id));
+        const syncFavorite = () => {
+            setIsFavorite(!!user && favoriteService.isFavorite(user.id, game.id));
+        };
+        window.addEventListener("ata-favorites-updated", syncFavorite);
+        return () => window.removeEventListener("ata-favorites-updated", syncFavorite);
     }, [user, game.id]);
 
     function toggleFavorite(event: React.MouseEvent<HTMLButtonElement>) {
@@ -108,13 +119,22 @@ export default function GameItem({ game }: GameItemProps) {
     );
 
     useEffect(() => {
+        function handleOtherToast(event: Event) {
+            const customEvent = event as CustomEvent<string>;
+            if (customEvent.detail !== toastId) {
+                window.clearTimeout(addedTimerRef.current);
+                setToastMessage(null);
+            }
+        }
+        window.addEventListener("ata-cart-toast", handleOtherToast);
         return () => {
+            window.removeEventListener("ata-cart-toast", handleOtherToast);
             window.clearTimeout(addedTimerRef.current);
             window.clearTimeout(hoverTimerRef.current);
             window.clearTimeout(leaveTimerRef.current);
             window.clearInterval(slideTimerRef.current);
         };
-    }, []);
+    }, [toastId]);
 
     useEffect(() => {
         if (!isHovered || cardImages.length <= 1) {
@@ -132,16 +152,17 @@ export default function GameItem({ game }: GameItemProps) {
     function handleAdd(e: React.MouseEvent) {
         e.preventDefault();
         e.stopPropagation();
+        window.dispatchEvent(new CustomEvent("ata-cart-toast", { detail: toastId }));
         if (isInCart) {
             setToastMessage(t.gameDetail.inCart);
             setToastType("warning");
         } else {
             dispatch(addToCart(game));
-            setToastMessage(t.home.addToCart);
+            setToastMessage(locale === "vi" ? "Đã thêm vào giỏ hàng" : "Added to cart");
             setToastType("success");
         }
         window.clearTimeout(addedTimerRef.current);
-        addedTimerRef.current = window.setTimeout(() => setToastMessage(null), 1800);
+        addedTimerRef.current = window.setTimeout(() => setToastMessage(null), 2000);
     }
 
     function handleMouseEnter() {
@@ -333,6 +354,28 @@ export default function GameItem({ game }: GameItemProps) {
                     </div>
                 </div>
             )}
+
+            {toastMessage &&
+                typeof document !== "undefined" &&
+                createPortal(
+                    <div
+                        className={`cart-floating-toast ${toastType === "warning" ? "cart-floating-toast--warning" : ""}`}
+                        role="status"
+                        aria-live="polite"
+                    >
+                        <span className="cart-floating-toast__icon">
+                            {toastType === "warning" ? <AlertCircle size={18} /> : <CheckCircle2 size={18} />}
+                        </span>
+                        <div className="cart-floating-toast__content">
+                            <strong>{toastMessage}</strong>
+                            <span>{localizedGame.title}</span>
+                        </div>
+                        <Link to="/cart" className="cart-floating-toast__link">
+                            {locale === "vi" ? "Xem giỏ" : "View cart"}
+                        </Link>
+                    </div>,
+                    document.body
+                )}
         </article>
     );
 }
