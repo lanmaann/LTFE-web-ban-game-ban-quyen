@@ -75,7 +75,7 @@ export interface ProfileUpdate {
 function getApiError(error: unknown): Error {
     if (axios.isAxiosError(error)) {
         if (!error.response) {
-            return new Error("Không kết nối được JSON Server. Hãy chạy lệnh npm run api.");
+            return new Error("Không thể kết nối tới máy chủ. Vui lòng kiểm tra mạng hoặc thử lại sau vài giây.");
         }
         return new Error("Không thể xử lý yêu cầu tài khoản. Vui lòng thử lại.");
     }

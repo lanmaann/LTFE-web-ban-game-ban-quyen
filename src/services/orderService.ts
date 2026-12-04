@@ -35,7 +35,7 @@ const SEED_ORDERS: Order[] = [
                 cdKey: "ATA-4131-07AA-DEMO-KEY1",
             },
         ],
-        subtotal: 2045000,
+        subtotal: 1709000,
         discount: 0,
         fee: 0,
         totalAmount: 1709000,
