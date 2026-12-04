@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { AlertCircle, ArrowRight, Check, CheckCircle2, Heart, ShoppingCart } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth/useAuth";
+import { useOwnedGames } from "../hooks/useOwnedGames";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { addToCart, selectCartItems } from "../store/cartSlice";
 import { fetchGames, selectGames, selectGamesStatus } from "../store/gamesSlice";
@@ -18,6 +19,7 @@ export default function Favorites() {
     const games = useAppSelector(selectGames);
     const status = useAppSelector(selectGamesStatus);
     const cartItems = useAppSelector(selectCartItems);
+    const ownedGames = useOwnedGames(user?.id);
     const { t, locale } = useI18n();
     const isVi = locale === "vi";
     const toastId = useId();
@@ -72,8 +74,16 @@ export default function Favorites() {
     );
 
     const gamesNotInCart = useMemo(
-        () => favoriteGames.filter((game) => !cartGameIds.has(game.id)),
-        [favoriteGames, cartGameIds]
+        () =>
+            favoriteGames.filter(
+                (game) => !cartGameIds.has(game.id) && !ownedGames.has(game.id)
+            ),
+        [favoriteGames, cartGameIds, ownedGames]
+    );
+
+    const hasBuyableFavorites = useMemo(
+        () => favoriteGames.some((game) => !ownedGames.has(game.id)),
+        [favoriteGames, ownedGames]
     );
 
     function showToast(message: string, subtext: string, type: "success" | "warning") {
@@ -86,6 +96,14 @@ export default function Favorites() {
     }
 
     function handleAddOneToCart(game: Game) {
+        if (ownedGames.has(game.id)) {
+            showToast(
+                isVi ? "Bạn đã sở hữu game này" : "You already own this game",
+                game.title,
+                "warning"
+            );
+            return;
+        }
         if (cartGameIds.has(game.id)) {
             showToast(t.gameDetail.inCart, game.title, "warning");
             return;
@@ -95,6 +113,14 @@ export default function Favorites() {
     }
 
     function handleAddAllToCart() {
+        if (!hasBuyableFavorites) {
+            showToast(
+                isVi ? "Bạn đã sở hữu tất cả game yêu thích" : "You already own all favorite games",
+                isVi ? "Xem các game đã mua trong Thư viện" : "View your games in Library",
+                "warning"
+            );
+            return;
+        }
         if (gamesNotInCart.length === 0) {
             showToast(
                 isVi ? "Tất cả game yêu thích đã có trong giỏ" : "All favorite games are already in cart",
@@ -129,24 +155,26 @@ export default function Favorites() {
 
                 {favoriteGames.length > 0 && (
                     <div className="favorites-page__actions">
-                        <button
-                            type="button"
-                            className={`favorites-action-btn favorites-action-btn--primary ${
-                                gamesNotInCart.length === 0 ? "favorites-action-btn--done" : ""
-                            }`}
-                            onClick={handleAddAllToCart}
-                        >
-                            {gamesNotInCart.length === 0 ? <Check size={16} /> : <ShoppingCart size={16} />}
-                            <span>
-                                {gamesNotInCart.length === 0
-                                    ? isVi
-                                        ? "Tất cả đã có trong giỏ"
-                                        : "All in cart"
-                                    : isVi
-                                      ? `Thêm tất cả vào giỏ (${gamesNotInCart.length})`
-                                      : `Add all to cart (${gamesNotInCart.length})`}
-                            </span>
-                        </button>
+                        {hasBuyableFavorites && (
+                            <button
+                                type="button"
+                                className={`favorites-action-btn favorites-action-btn--primary ${
+                                    gamesNotInCart.length === 0 ? "favorites-action-btn--done" : ""
+                                }`}
+                                onClick={handleAddAllToCart}
+                            >
+                                {gamesNotInCart.length === 0 ? <Check size={16} /> : <ShoppingCart size={16} />}
+                                <span>
+                                    {gamesNotInCart.length === 0
+                                        ? isVi
+                                            ? "Tất cả đã có trong giỏ"
+                                            : "All in cart"
+                                        : isVi
+                                          ? `Thêm tất cả vào giỏ (${gamesNotInCart.length})`
+                                          : `Add all to cart (${gamesNotInCart.length})`}
+                                </span>
+                            </button>
+                        )}
                         <Link to="/cart" className="favorites-action-btn favorites-action-btn--secondary">
                             <span>{isVi ? "Xem giỏ hàng" : "View Cart"}</span>
                             <ArrowRight size={16} />
@@ -163,12 +191,25 @@ export default function Favorites() {
             ) : favoriteGames.length ? (
                 <div className="home-game-grid">
                     {favoriteGames.map((game) => {
+                        const isOwned = ownedGames.has(game.id);
                         const inCart = cartGameIds.has(game.id);
                         return (
                             <div key={game.id} className="favorites-card">
                                 <GameItem game={game} />
                                 <div className="favorites-card__footer">
-                                    {inCart ? (
+                                    {isOwned ? (
+                                        <Link
+                                            to="/library"
+                                            className="favorites-card__cart-btn favorites-card__cart-btn--in-cart"
+                                        >
+                                            <CheckCircle2 size={16} />
+                                            <span>
+                                                {isVi
+                                                    ? "Đã sở hữu • Xem trong Thư viện"
+                                                    : "Owned • View in Library"}
+                                            </span>
+                                        </Link>
+                                    ) : inCart ? (
                                         <Link
                                             to="/cart"
                                             className="favorites-card__cart-btn favorites-card__cart-btn--in-cart"
