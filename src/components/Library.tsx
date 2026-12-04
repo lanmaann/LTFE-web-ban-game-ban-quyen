@@ -257,7 +257,7 @@ export default function Library() {
                         <h2>{isVi ? "Đăng nhập để xem Thư viện game của bạn" : "Sign in to view your Game Library"}</h2>
                         <p>
                             {isVi
-                                ? "Quản lý toàn bộ game bản quyền kỹ thuật số đã mua, kích hoạt tự động theo tài khoản, đánh giá trải nghiệm và theo dõi danh sách trò chơi yêu thích."
+                                ? "Quản lý toàn bộ game đã mua, mã kích hoạt theo tài khoản, đánh giá trải nghiệm và theo dõi danh sách trò chơi yêu thích."
                                 : "Manage all your purchased digital games, activate keys, write reviews, and track your favorites."}
                         </p>
                         <Link to="/login" className="library-page__auth-btn">

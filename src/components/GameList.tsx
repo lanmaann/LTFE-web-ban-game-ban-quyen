@@ -279,7 +279,6 @@ export default function GameList() {
             <section className="store-content">
                 <div className="store-heading">
                     <div>
-                        <span className="store-section-label">{isVi ? "THƯ VIỆN GAME" : "GAME CATALOG"}</span>
                         <h2>{t.store.title}</h2>
                         <p>
                             {loading
