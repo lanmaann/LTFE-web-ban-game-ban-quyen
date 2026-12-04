@@ -2,7 +2,7 @@ import { useState, useCallback, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ShoppingCart, Trash2, ArrowRight, ShoppingBag, AlertCircle, X, Ticket, Check } from "lucide-react";
 import { useAuth } from "../auth/useAuth";
-import { luckyWheelService } from "../services/luckyWheelService";
+import { luckyWheelService, getLocalizedPrizeName } from "../services/luckyWheelService";
 import type { UserVoucher } from "../types/voucher";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import {
@@ -80,7 +80,7 @@ export default function Cart() {
                 return;
             }
 
-            const res = luckyWheelService.validateAndApplyVoucher(code, total, user?.id);
+            const res = luckyWheelService.validateAndApplyVoucher(code, total, user?.id, locale);
             if (!res.success || !res.voucher) {
                 setCouponError(res.error || t.cart.invalidVoucher);
                 setCouponSuccess("");
@@ -91,14 +91,15 @@ export default function Cart() {
             setAppliedVoucher(res.voucher);
             setCouponCode(res.voucher.code);
             setCouponError("");
+            const localizedVoucherName = getLocalizedPrizeName(res.voucher.name, locale);
             setCouponSuccess(
                 isVi
-                    ? `Đã áp dụng ${res.voucher.name} (-${formatPrice(res.discountAmount)})`
-                    : `Applied ${res.voucher.name} (-${formatPrice(res.discountAmount)})`
+                    ? `Đã áp dụng ${localizedVoucherName} (-${formatPrice(res.discountAmount)})`
+                    : `Applied ${localizedVoucherName} (-${formatPrice(res.discountAmount)})`
             );
             setShowVoucherList(false);
         },
-        [couponCode, total, user, isVi, t.cart.invalidVoucher, formatPrice]
+        [couponCode, total, user, isVi, locale, t.cart.invalidVoucher, formatPrice]
     );
 
     const handleRemoveCoupon = useCallback(() => {
@@ -312,7 +313,7 @@ export default function Cart() {
                                         onClick={() => handleApplyCoupon(v.code)}
                                     >
                                         <div className="voucher-quick-info">
-                                            <strong>{v.name}</strong>
+                                            <strong>{getLocalizedPrizeName(v.name, locale)}</strong>
                                             <code>{v.code}</code>
                                         </div>
                                         <button type="button" className="voucher-select-pill">

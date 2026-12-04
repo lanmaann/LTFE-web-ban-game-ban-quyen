@@ -7,6 +7,18 @@ const STORAGE_KEYS = {
     USED_SYSTEM_CODES: "ata-games:used-system-codes-v1",
 };
 
+export function getLocalizedPrizeName(name: string, locale: "vi" | "en"): string {
+    if (locale === "vi") return name;
+    if (name === "May mắn") return "Good luck";
+    if (name === "Thử lại") return "Try again";
+    if (name === "Ưu đãi thành viên mới 10%") return "New member 10% off";
+    const pctMatch = /^Giảm\s+(\d+%)$/i.exec(name);
+    if (pctMatch) return `${pctMatch[1]} Off`;
+    if (name === "20.000₫") return "$0.80";
+    if (name === "50.000₫") return "$2.00";
+    return name;
+}
+
 export const DEFAULT_PRIZES: SpinPrize[] = [
     {
         id: 1,
@@ -145,11 +157,16 @@ export const luckyWheelService = {
         };
     },
 
-    async executeSpin(userId: string): Promise<SpinResult> {
+    async executeSpin(userId: string, locale: "vi" | "en" = "vi"): Promise<SpinResult> {
         await new Promise((resolve) => setTimeout(resolve, 300));
+        const isVi = locale === "vi";
 
         if (!userId) {
-            throw new Error("Vui lòng đăng nhập để tham gia Vòng quay may mắn.");
+            throw new Error(
+                isVi
+                    ? "Vui lòng đăng nhập để tham gia Vòng quay may mắn."
+                    : "Please sign in to spin the Lucky Wheel."
+            );
         }
 
         const todayVn = getVietnamDateString();
@@ -161,7 +178,11 @@ export const luckyWheelService = {
         );
 
         if (alreadySpunToday) {
-            throw new Error("Bạn đã sử dụng hết lượt quay hôm nay. Hãy quay lại vào ngày mai!");
+            throw new Error(
+                isVi
+                    ? "Bạn đã sử dụng hết lượt quay hôm nay. Hãy quay lại vào ngày mai!"
+                    : "You have used all your spins for today. Come back tomorrow!"
+            );
         }
 
         const rand = Math.random() * 100;
@@ -226,8 +247,12 @@ export const luckyWheelService = {
             nextSpinAt,
             remainingSpins: 0,
             message: selectedPrize.type === "NONE"
-                ? "Chúc bạn may mắn lần sau nhé! Hãy quay lại vào ngày mai."
-                : `Chúc mừng bạn đã trúng ${selectedPrize.name}!`,
+                ? (isVi
+                    ? "Chúc bạn may mắn lần sau nhé! Hãy quay lại vào ngày mai."
+                    : "Better luck next time! Come back tomorrow.")
+                : (isVi
+                    ? `Chúc mừng bạn đã trúng ${selectedPrize.name}!`
+                    : `Congratulations! You won ${getLocalizedPrizeName(selectedPrize.name, locale)}!`),
         };
     },
 
@@ -240,11 +265,17 @@ export const luckyWheelService = {
     validateAndApplyVoucher(
         code: string,
         currentTotal: number,
-        userId?: string
+        userId?: string,
+        locale: "vi" | "en" = "vi"
     ): { success: boolean; discountAmount: number; voucher?: UserVoucher; error?: string } {
+        const isVi = locale === "vi";
         const cleanCode = code.trim().toUpperCase();
         if (!cleanCode) {
-            return { success: false, discountAmount: 0, error: "Vui lòng nhập mã voucher." };
+            return {
+                success: false,
+                discountAmount: 0,
+                error: isVi ? "Vui lòng nhập mã voucher." : "Please enter a voucher code.",
+            };
         }
 
         const now = new Date().toISOString();
@@ -257,7 +288,9 @@ export const luckyWheelService = {
                     return {
                         success: false,
                         discountAmount: 0,
-                        error: "Bạn đã sử dụng mã chào mừng ATAWELCOME ở đơn hàng trước rồi.",
+                        error: isVi
+                            ? "Bạn đã sử dụng mã chào mừng ATAWELCOME ở đơn hàng trước rồi."
+                            : "You have already used the welcome code ATAWELCOME on a previous order.",
                     };
                 }
             }
@@ -271,7 +304,7 @@ export const luckyWheelService = {
                     id: "vch_atawelcome",
                     userId: userId || "guest",
                     code: "ATAWELCOME",
-                    name: "Ưu đãi thành viên mới 10%",
+                    name: isVi ? "Ưu đãi thành viên mới 10%" : "New member 10% off",
                     type: "PERCENT",
                     value: 10,
                     minOrderValue: 0,
@@ -292,7 +325,7 @@ export const luckyWheelService = {
             return {
                 success: false,
                 discountAmount: 0,
-                error: "Mã voucher không tồn tại trong hệ thống.",
+                error: isVi ? "Mã voucher không tồn tại trong hệ thống." : "Voucher code does not exist.",
             };
         }
 
@@ -300,7 +333,7 @@ export const luckyWheelService = {
             return {
                 success: false,
                 discountAmount: 0,
-                error: "Mã voucher không thuộc tài khoản của bạn.",
+                error: isVi ? "Mã voucher không thuộc tài khoản của bạn." : "This voucher does not belong to your account.",
             };
         }
 
@@ -310,7 +343,7 @@ export const luckyWheelService = {
             return {
                 success: false,
                 discountAmount: 0,
-                error: "Voucher này đã bị thu hồi hoặc tạm khóa.",
+                error: isVi ? "Voucher này đã bị thu hồi hoặc tạm khóa." : "This voucher has been revoked or suspended.",
             };
         }
 
@@ -318,7 +351,7 @@ export const luckyWheelService = {
             return {
                 success: false,
                 discountAmount: 0,
-                error: "Voucher này đã được sử dụng trước đó.",
+                error: isVi ? "Voucher này đã được sử dụng trước đó." : "This voucher has already been used.",
             };
         }
 
@@ -326,7 +359,7 @@ export const luckyWheelService = {
             return {
                 success: false,
                 discountAmount: 0,
-                error: "Voucher chưa đến thời gian có hiệu lực sử dụng.",
+                error: isVi ? "Voucher chưa đến thời gian có hiệu lực sử dụng." : "This voucher is not active yet.",
             };
         }
 
@@ -334,7 +367,7 @@ export const luckyWheelService = {
             return {
                 success: false,
                 discountAmount: 0,
-                error: "Voucher đã hết hạn sử dụng.",
+                error: isVi ? "Voucher đã hết hạn sử dụng." : "This voucher has expired.",
             };
         }
 
@@ -343,7 +376,9 @@ export const luckyWheelService = {
             return {
                 success: false,
                 discountAmount: 0,
-                error: `Mua thêm ${missing.toLocaleString("vi-VN")}₫ để áp dụng mã này (Đơn tối thiểu ${found.minOrderValue.toLocaleString("vi-VN")}₫).`,
+                error: isVi
+                    ? `Mua thêm ${missing.toLocaleString("vi-VN")}₫ để áp dụng mã này (Đơn tối thiểu ${found.minOrderValue.toLocaleString("vi-VN")}₫).`
+                    : `Spend ${missing.toLocaleString("en-US")} VND more to apply this code (Min order ${found.minOrderValue.toLocaleString("en-US")} VND).`,
             };
         }
 

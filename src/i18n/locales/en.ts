@@ -324,7 +324,7 @@ const en: Translations = {
             userId: "User ID:",
             createdAt: "Order created:",
             receiveMethod: "Delivery method:",
-            digitalLicense: "Digital license (Automatic activation)",
+            digitalLicense: "CD KEY",
             paymentTitle: "Payment & Security Details",
             method: "Payment method:",
             cardNumber: "Payment card number:",
@@ -342,11 +342,8 @@ const en: Translations = {
             refunded: "Refunded",
             sslVerified: "SSL 256-bit Sandbox verified",
             gamesTitle: (count: number) => `Licensed games (${count})`,
-            cdKeySubtitle: "Account-specific activation CD-Key",
-            cdKeyNotice: "The official CD-Key for this order is provided directly. Copy it to activate or open your Game Library.",
             gameTitle: "Game",
             activationCode: "Activation code (CD-Key)",
-            license: "License",
             quantity: "Quantity",
             salePrice: "Price",
             keyRevoked: "Code revoked",
@@ -355,7 +352,6 @@ const en: Translations = {
             copied: "Copied",
             copy: "Copy",
             revoked: "Revoked",
-            official: "Official",
             subtotal: (count: number) => `Subtotal (${count} games):`,
             discount: "Discount:",
             transactionFee: "Transaction fee:",
@@ -434,7 +430,6 @@ const en: Translations = {
         by: "by",
     },
 
-    // ==================== LUCKY WHEEL ====================
     luckyWheel: {
         title: "Lucky Wheel",
         spin: "Spin Now",

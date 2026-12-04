@@ -34,8 +34,24 @@ export default function LanguageSwitcher() {
                 type="button"
                 className="theme-toggle"
                 onClick={toggleTheme}
-                aria-label={isLight ? "Chuyển sang giao diện tối" : "Chuyển sang giao diện sáng"}
-                title={isLight ? "Giao diện tối" : "Giao diện sáng"}
+                aria-label={
+                    locale === "vi"
+                        ? isLight
+                            ? "Chuyển sang giao diện tối"
+                            : "Chuyển sang giao diện sáng"
+                        : isLight
+                          ? "Switch to dark mode"
+                          : "Switch to light mode"
+                }
+                title={
+                    locale === "vi"
+                        ? isLight
+                            ? "Giao diện tối"
+                            : "Giao diện sáng"
+                        : isLight
+                          ? "Dark mode"
+                          : "Light mode"
+                }
             >
                 {isLight ? <Moon size={18} /> : <Sun size={18} />}
             </button>

@@ -35,11 +35,11 @@ export default function Profile() {
         event.target.value = "";
         if (!file) return;
         if (!file.type.startsWith("image/")) {
-            setError("Vui lòng chọn tệp hình ảnh.");
+            setError(isVi ? "Vui lòng chọn tệp hình ảnh." : "Please select an image file.");
             return;
         }
         if (file.size > MAX_AVATAR_SIZE) {
-            setError("Ảnh đại diện cần có dung lượng tối đa 2 MB.");
+            setError(isVi ? "Ảnh đại diện cần có dung lượng tối đa 2 MB." : "Avatar image must be at most 2 MB.");
             return;
         }
         const reader = new FileReader();
@@ -50,7 +50,7 @@ export default function Profile() {
                 setSuccess("");
             }
         };
-        reader.onerror = () => setError("Không thể đọc ảnh. Vui lòng thử lại.");
+        reader.onerror = () => setError(isVi ? "Không thể đọc ảnh. Vui lòng thử lại." : "Unable to read image. Please try again.");
         reader.readAsDataURL(file);
     }
 
@@ -59,21 +59,21 @@ export default function Profile() {
         setError("");
         setSuccess("");
         if (newPassword && newPassword.length < 6) {
-            setError("Mật khẩu mới cần có ít nhất 6 ký tự.");
+            setError(isVi ? "Mật khẩu mới cần có ít nhất 6 ký tự." : "New password must be at least 6 characters.");
             return;
         }
         if (newPassword !== confirmPassword) {
-            setError("Mật khẩu xác nhận không khớp.");
+            setError(isVi ? "Mật khẩu xác nhận không khớp." : "Confirmation password does not match.");
             return;
         }
         if (newPassword && !currentPassword) {
-            setError("Vui lòng nhập mật khẩu hiện tại để đổi mật khẩu.");
+            setError(isVi ? "Vui lòng nhập mật khẩu hiện tại để đổi mật khẩu." : "Please enter your current password to change password.");
             return;
         }
 
         setSaving(true);
         try {
-            if (!updateProfile) throw new Error("Không thể cập nhật hồ sơ trong phiên hiện tại.");
+            if (!updateProfile) throw new Error(isVi ? "Không thể cập nhật hồ sơ trong phiên hiện tại." : "Unable to update profile in the current session.");
             await updateProfile({
                 name: name.trim(), avatar, phone: phone.trim(), birthDate,
                 address: address.trim(),
@@ -82,10 +82,10 @@ export default function Profile() {
             setCurrentPassword("");
             setNewPassword("");
             setConfirmPassword("");
-            setSuccess("Thông tin hồ sơ đã được lưu.");
+            setSuccess(isVi ? "Thông tin hồ sơ đã được lưu." : "Profile information saved.");
             setIsEditing(false);
         } catch (requestError) {
-            setError(requestError instanceof Error ? requestError.message : "Không thể lưu hồ sơ. Vui lòng thử lại.");
+            setError(requestError instanceof Error ? requestError.message : (isVi ? "Không thể lưu hồ sơ. Vui lòng thử lại." : "Unable to save profile. Please try again."));
         } finally {
             setSaving(false);
         }

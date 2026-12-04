@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useTransition } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/useAuth";
 import { useI18n } from "../i18n/I18nContext";
-import { luckyWheelService } from "../services/luckyWheelService";
+import { luckyWheelService, getLocalizedPrizeName } from "../services/luckyWheelService";
 import type { SpinPrize, SpinResult } from "../types/voucher";
 
 interface LuckyWheelProps {
@@ -20,6 +20,7 @@ function LuckyWheel({
     spinDuration = 4.5,
     onTransitionEnd,
 }: LuckyWheelProps) {
+    const { locale } = useI18n();
     const size = 400;
     const center = size / 2;
     const radius = 185;
@@ -154,7 +155,7 @@ function LuckyWheel({
                                     fontWeight="bold"
                                     letterSpacing="0.2px"
                                 >
-                                    {slice.prize.name}
+                                    {getLocalizedPrizeName(slice.prize.name, locale)}
                                 </text>
                             </g>
                         </g>
@@ -357,7 +358,7 @@ function SpinResultModal({
                         {isWin ? tr("CHÚC MỪNG BẠN!", "CONGRATULATIONS!") : tr("CHÚC BẠN MAY MẮN!", "BETTER LUCK NEXT TIME!")}
                     </div>
                     <h2 className="spin-modal__title">
-                        {isWin ? prize.name : tr("Không trúng rồi!", "No luck this time!")}
+                        {isWin ? getLocalizedPrizeName(prize.name, locale) : tr("Không trúng rồi!", "No luck this time!")}
                     </h2>
                 </div>
 
@@ -432,7 +433,7 @@ interface LuckyWheelPageProps {
 
 export default function LuckyWheelPage({ initialTab = "wheel" }: LuckyWheelPageProps) {
     const { user } = useAuth();
-    const { locale } = useI18n();
+    const { locale, formatPrice } = useI18n();
     const tr = (vi: string, en: string) => locale === "vi" ? vi : en;
     const numberLocale = locale === "vi" ? "vi-VN" : "en-US";
     const navigate = useNavigate();
@@ -472,7 +473,7 @@ export default function LuckyWheelPage({ initialTab = "wheel" }: LuckyWheelPageP
         setIsSpinning(true);
 
         try {
-            const spinResult = await luckyWheelService.executeSpin(user.id);
+            const spinResult = await luckyWheelService.executeSpin(user.id, locale);
             setPendingResult(spinResult);
 
             const prizeIndex = prizes.findIndex((p) => p.id === spinResult.prize.id);
@@ -607,7 +608,7 @@ export default function LuckyWheelPage({ initialTab = "wheel" }: LuckyWheelPageP
                                 className="lucky-btn lucky-btn--primary"
                                 onClick={() => setActiveTab("wheel")}
                             >
-                                Quay ngay
+                                {tr("Quay ngay", "Spin now")}
                             </button>
                         </div>
                     ) : (
@@ -615,12 +616,12 @@ export default function LuckyWheelPage({ initialTab = "wheel" }: LuckyWheelPageP
                             {userVouchers.map((v) => (
                                 <div key={v.id} className="voucher-item-card">
                                     <div className="voucher-item-badge">
-                                        {v.type === "PERCENT" ? `-${v.value}%` : locale === "vi" ? `-${v.value.toLocaleString(numberLocale)}₫` : `-${numberLocale === "en-US" ? "$" : ""}${v.value.toLocaleString(numberLocale)}`}
+                                        {v.type === "PERCENT" ? `-${v.value}%` : `-${formatPrice(v.value)}`}
                                     </div>
                                     <div className="voucher-item-info">
-                                        <h3 className="voucher-item-title">{v.name}</h3>
+                                        <h3 className="voucher-item-title">{getLocalizedPrizeName(v.name, locale)}</h3>
                                         <p className="voucher-item-sub">
-                                            {tr("Đơn tối thiểu", "Minimum order")} {v.minOrderValue.toLocaleString(numberLocale)}₫
+                                            {tr("Đơn tối thiểu", "Minimum order")} {formatPrice(v.minOrderValue)}
                                         </p>
                                         <div className="voucher-item-code-row">
                                             <code>{v.code}</code>
@@ -632,7 +633,7 @@ export default function LuckyWheelPage({ initialTab = "wheel" }: LuckyWheelPageP
                                                     alert(`${tr("Đã sao chép mã", "Code copied")}: ${v.code}`);
                                                 }}
                                             >
-                                                Sao chép
+                                                {tr("Sao chép", "Copy")}
                                             </button>
                                         </div>
                                         <span className="voucher-item-exp">
@@ -644,7 +645,7 @@ export default function LuckyWheelPage({ initialTab = "wheel" }: LuckyWheelPageP
                                         className="voucher-use-btn"
                                         onClick={() => navigate("/store")}
                                     >
-                                        Dùng ngay
+                                        {tr("Dùng ngay", "Use now")}
                                     </button>
                                 </div>
                             ))}
@@ -685,7 +686,7 @@ export default function LuckyWheelPage({ initialTab = "wheel" }: LuckyWheelPageP
                                             <td>{item.spinDate}</td>
                                             <td>
                                                 <span className={`prize-tag prize-tag--${item.prizeType.toLowerCase()}`}>
-                                                    {item.prizeName}
+                                                    {getLocalizedPrizeName(item.prizeName, locale)}
                                                 </span>
                                             </td>
                                             <td>

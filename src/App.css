@@ -1869,7 +1869,7 @@
 .store-hero h1 {
     max-width: 760px;
     margin: 18px 0 14px;
-    font-family: Arial, sans-serif;
+    font-family: var(--font-sans);
     font-size: clamp(32px, 4vw, 52px);
     line-height: 1.12;
     letter-spacing: -1.4px;
@@ -5235,11 +5235,11 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    font-family: Arial, sans-serif;
+    font-family: var(--font-sans);
 }
 
 .library-page__empty-card * {
-    font-family: Arial, sans-serif;
+    font-family: var(--font-sans);
 }
 
 .library-page__auth-icon,
@@ -5257,7 +5257,7 @@
 
 .library-page__auth-card h2,
 .library-page__empty-card h2 {
-    font-family: Arial, sans-serif !important;
+    font-family: var(--font-sans);
     font-size: 24px;
     font-weight: 700;
     line-height: 1.25;
@@ -5268,7 +5268,7 @@
 
 .library-page__auth-card p,
 .library-page__empty-card p {
-    font-family: Arial, sans-serif !important;
+    font-family: var(--font-sans);
     font-size: 14px;
     color: #94a3b8;
     max-width: 520px;
@@ -5278,7 +5278,7 @@
 
 .library-page__auth-btn,
 .library-page__primary-btn {
-    font-family: Arial, sans-serif !important;
+    font-family: var(--font-sans);
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -5295,7 +5295,7 @@
 }
 
 .library-page__primary-btn * {
-    font-family: Arial, sans-serif !important;
+    font-family: var(--font-sans);
     font-weight: 700;
 }
 
@@ -6124,8 +6124,6 @@
     font-weight: 800;
     color: var(--color-accent);
 }
-
-/* Alerts */
 .checkout-alert {
     display: flex;
     gap: 14px;
@@ -6364,8 +6362,28 @@
     cursor: not-allowed;
     transform: none;
 }
+/* Đồng bộ tuyệt đối font chữ màn hình Thanh toán thành công */
+.checkout-result-card,
+.checkout-result-card *:not(.checkout-result-meta__value--code) {
+    font-family: var(--font-sans);
+}
 
-/* Payment Methods Grid */
+.checkout-result-card__title {
+    font-family: var(--font-sans);
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    font-synthesis: none;
+}
+
+.order-games-box__title,
+.order-game-item__name,
+.checkout-result-actions .checkout-btn {
+    font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-weight: 700;
+    font-synthesis: none;
+}
 .payment-methods-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -7858,6 +7876,12 @@
     font-size: 13px;
     text-align: left;
 }
+.order-detail-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    table-layout: auto;
+}
 
 .order-detail-table th {
     padding: 10px 12px;
@@ -7865,8 +7889,25 @@
     font-size: 12px;
     font-weight: 600;
     border-bottom: 1px solid var(--color-border);
+    text-align: left;
 }
 
+.order-detail-table td {
+    padding: 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    vertical-align: middle;
+}
+
+.order-detail-table th:nth-child(3),
+.order-detail-table td:nth-child(3) {
+    text-align: center;
+}
+
+.order-detail-table th:nth-child(4),
+.order-detail-table td:nth-child(4),
+.order-detail-table .text-right {
+    text-align: right !important;
+}
 .order-detail-table td {
     padding: 12px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.05);
@@ -8516,7 +8557,7 @@
 .support-page input,
 .support-page select,
 .support-page textarea {
-    font-family: Arial, sans-serif;
+    font-family: var(--font-sans);
 }
 
 .store-hero h1,
@@ -8528,7 +8569,7 @@
 .spin-modal__title,
 .community-hero h1,
 .support-hero h1 {
-    font-family: Arial, sans-serif !important;
+    font-family: var(--font-sans);
     font-weight: 700;
     font-synthesis: none;
 }
@@ -8856,7 +8897,7 @@
     padding: 20px;
     z-index: 1000;
     animation: fadeIn 0.2s ease;
-    font-family: Arial, sans-serif;
+    font-family: var(--font-sans);
 }
 .spin-modal-card {
     position: relative;
@@ -8869,10 +8910,10 @@
     box-shadow: 0 25px 60px rgba(0, 0, 0, 0.6);
     border: 1px solid #1e3a8a;
     animation: modalPop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-    font-family: Arial, sans-serif;
+    font-family: var(--font-sans);
 }
 .spin-modal-card * {
-    font-family: Arial, sans-serif;
+    font-family: var(--font-sans);
 }
 .spin-modal--win {
     border-color: #f59e0b;
@@ -8893,14 +8934,14 @@
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    font-family: Arial, sans-serif;
+    font-family: var(--font-sans);
 }
 .spin-modal__close:hover {
     background: rgba(255, 255, 255, 0.15);
     color: #fff;
 }
 .spin-modal__badge {
-    font-family: Arial, sans-serif !important;
+    font-family: var(--font-sans);
     font-size: 13px;
     font-weight: 700;
     letter-spacing: 0.5px;
@@ -8912,7 +8953,7 @@
     margin: 10px 0;
 }
 .spin-modal__title {
-    font-family: Arial, sans-serif !important;
+    font-family: var(--font-sans);
     font-size: 24px;
     font-weight: 700;
     line-height: 1.25;
@@ -8921,7 +8962,7 @@
     font-synthesis: none;
 }
 .spin-modal__desc {
-    font-family: Arial, sans-serif !important;
+    font-family: var(--font-sans);
     font-size: 14px;
     line-height: 1.6;
     color: #94a3b8;
@@ -8935,7 +8976,7 @@
     margin-bottom: 24px;
 }
 .voucher-code-label {
-    font-family: Arial, sans-serif !important;
+    font-family: var(--font-sans);
     display: block;
     font-size: 11px;
     font-weight: 700;
@@ -8956,7 +8997,7 @@
     letter-spacing: 1px;
 }
 .voucher-copy-btn {
-    font-family: Arial, sans-serif !important;
+    font-family: var(--font-sans);
     padding: 6px 14px;
     background: #1d4ed8;
     border: none;
@@ -8975,7 +9016,7 @@
     justify-content: center;
 }
 .spin-modal-btn {
-    font-family: Arial, sans-serif !important;
+    font-family: var(--font-sans);
     padding: 12px 24px;
     border: none;
     border-radius: 10px;

@@ -2,18 +2,27 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { MessageCircle, Send } from "lucide-react";
 import { useAuth } from "../auth/useAuth";
+import { useI18n, type Locale } from "../i18n/I18nContext";
 import { questionService } from "../services/questionService";
 import type { GameQuestion } from "../types/question";
 
 interface GameQuestionsProps { gameId: string; gameTitle: string; }
 
-function formatDate(value: string) {
+function formatDate(value: string, locale: Locale) {
     const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("vi-VN", { day: "numeric", month: "long", year: "numeric" });
+    return Number.isNaN(date.getTime())
+        ? ""
+        : date.toLocaleDateString(locale === "vi" ? "vi-VN" : "en-US", {
+              day: "numeric",
+              month: "long",
+              year: "numeric",
+          });
 }
 
 export default function GameQuestions({ gameId }: GameQuestionsProps) {
     const { user } = useAuth();
+    const { locale } = useI18n();
+    const isVi = locale === "vi";
     const location = useLocation();
     const [questions, setQuestions] = useState<GameQuestion[]>([]);
     const [content, setContent] = useState("");
@@ -34,7 +43,7 @@ export default function GameQuestions({ gameId }: GameQuestionsProps) {
         const trimmed = content.trim();
         if (!user) return;
         if (trimmed.length < 5) {
-            setError("Câu hỏi cần có ít nhất 5 ký tự.");
+            setError(isVi ? "Câu hỏi cần có ít nhất 5 ký tự." : "Question must be at least 5 characters.");
             return;
         }
         setSending(true);
@@ -44,7 +53,7 @@ export default function GameQuestions({ gameId }: GameQuestionsProps) {
             setQuestions((items) => [created, ...items]);
             setContent("");
         } catch {
-            setError("Chưa thể gửi câu hỏi. Vui lòng thử lại.");
+            setError(isVi ? "Chưa thể gửi câu hỏi. Vui lòng thử lại." : "Unable to submit question. Please try again.");
         } finally {
             setSending(false);
         }
@@ -54,31 +63,37 @@ export default function GameQuestions({ gameId }: GameQuestionsProps) {
         <section className="game-questions" aria-labelledby="game-questions-title">
             <div className="game-questions__heading">
                 <MessageCircle size={21} />
-                <div><h2 id="game-questions-title">Hỏi đáp</h2> </div>
+                <div><h2 id="game-questions-title">{isVi ? "Hỏi đáp" : "Q&A"}</h2> </div>
             </div>
             {user ? (
                 <form className="game-questions__form" onSubmit={handleSubmit}>
-                    <label htmlFor={`question-${gameId}`} className="sr-only">Nội dung câu hỏi</label>
-                    <textarea id={`question-${gameId}`} value={content} onChange={(event) => setContent(event.target.value)} placeholder="Bạn muốn biết thêm điều gì về game này?" maxLength={1000} required />
+                    <label htmlFor={`question-${gameId}`} className="sr-only">{isVi ? "Nội dung câu hỏi" : "Question content"}</label>
+                    <textarea id={`question-${gameId}`} value={content} onChange={(event) => setContent(event.target.value)} placeholder={isVi ? "Bạn muốn biết thêm điều gì về game này?" : "What would you like to know about this game?"} maxLength={1000} required />
                     <div className="game-questions__form-footer">
-                        <span>Đang gửi với tên <strong>{user.name}</strong></span>
-                        <button type="submit" disabled={sending || content.trim().length < 5}><Send size={16} />{sending ? "Đang gửi..." : "Gửi câu hỏi"}</button>
+                        <span>{isVi ? "Đang gửi với tên" : "Posting as"} <strong>{user.name}</strong></span>
+                        <button type="submit" disabled={sending || content.trim().length < 5}><Send size={16} />{sending ? (isVi ? "Đang gửi..." : "Sending...") : (isVi ? "Gửi câu hỏi" : "Submit question")}</button>
                     </div>
                     {error && <p className="game-questions__error" role="alert">{error}</p>}
                 </form>
             ) : (
-                <div className="game-questions__login">Vui lòng <Link to="/login" state={{ from: location }}>đăng nhập</Link> để đặt câu hỏi và tham gia thảo luận.</div>
+                <div className="game-questions__login">
+                    {isVi ? (
+                        <>Vui lòng <Link to="/login" state={{ from: location }}>đăng nhập</Link> để đặt câu hỏi và tham gia thảo luận.</>
+                    ) : (
+                        <>Please <Link to="/login" state={{ from: location }}>sign in</Link> to ask a question and join the discussion.</>
+                    )}
+                </div>
             )}
-            <div className="game-questions__list-heading"><h3>{questions.length} {questions.length === 1 ? "thảo luận" : "thảo luận"}</h3></div>
-            {loading ? <p className="game-questions__empty">Đang tải thảo luận...</p> : questions.length === 0 ? (
-                <div className="game-questions__empty">Chưa có câu hỏi nào. Hãy là người đầu tiên bắt đầu thảo luận!</div>
+            <div className="game-questions__list-heading"><h3>{questions.length} {isVi ? "thảo luận" : (questions.length === 1 ? "discussion" : "discussions")}</h3></div>
+            {loading ? <p className="game-questions__empty">{isVi ? "Đang tải thảo luận..." : "Loading discussions..."}</p> : questions.length === 0 ? (
+                <div className="game-questions__empty">{isVi ? "Chưa có câu hỏi nào. Hãy là người đầu tiên bắt đầu thảo luận!" : "No questions yet. Be the first to start a discussion!"}</div>
             ) : (
                 <div className="game-questions__list">
                     {questions.map((question) => (
                         <article className="game-question" key={question.id}>
-                            <div className="game-question__avatar" aria-hidden="true">{question.userName.trim().charAt(0).toLocaleUpperCase("vi") || "U"}</div>
+                            <div className="game-question__avatar" aria-hidden="true">{question.userName.trim().charAt(0).toLocaleUpperCase(locale) || "U"}</div>
                             <div className="game-question__content">
-                                <div className="game-question__meta"><strong>{question.userName}</strong><time dateTime={question.createdAt}>{formatDate(question.createdAt)}</time></div>
+                                <div className="game-question__meta"><strong>{question.userName}</strong><time dateTime={question.createdAt}>{formatDate(question.createdAt, locale)}</time></div>
                                 <p>{question.content}</p>
                             </div>
                         </article>
