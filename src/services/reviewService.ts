@@ -175,7 +175,12 @@ export const reviewService = {
             if (Array.isArray(order.gameIds)) {
                 if (order.status === "refunded") {
                     order.gameIds.forEach((id) => refundedGameIds.add(id));
-                } else if (order.status === "completed" || !order.status) {
+                } else if (
+                    order.status === "completed" ||
+                    order.status === "refund_pending" ||
+                    order.status === "refund_rejected" ||
+                    !order.status
+                ) {
                     order.gameIds.forEach((id) => completedGameIds.add(id));
                 }
             }

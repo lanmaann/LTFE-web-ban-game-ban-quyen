@@ -190,7 +190,7 @@ export default function Footer() {
                     {user ? (
                         <>
                             <Link to="/profile"><ChevronRight size={14} /> {isVi ? `Tài khoản: ${user.name || user.email}` : `Account: ${user.name || user.email}`}</Link>
-                            <Link to="/library"><ChevronRight size={14} /> {isVi ? "Game đã mua & Key" : "Purchased Games & Keys"}</Link>
+                            <Link to="/library"><ChevronRight size={14} /> {isVi ? "Thư viện game đã mua" : "Purchased Games Library"}</Link>
                             <Link to="/orders"><ChevronRight size={14} /> {t.orders.title}</Link>
                             <Link to="/favorites"><ChevronRight size={14} /> {t.favorites.title}</Link>
                             <Link to="/cart"><ChevronRight size={14} /> {t.cart.title}</Link>

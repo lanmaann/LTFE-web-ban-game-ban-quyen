@@ -6,6 +6,7 @@ import type { Game } from "../types/game";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { addToCart, selectIsInCart } from "../store/cartSlice";
 import { useAuth } from "../auth/useAuth";
+import { useOwnedGames } from "../hooks/useOwnedGames";
 import { favoriteService } from "../services/favoriteService";
 import { salesService } from "../services/salesService";
 import { useI18n } from "../i18n/I18nContext";
@@ -59,6 +60,8 @@ export default function GameItem({ game }: GameItemProps) {
         setIsFavorite(!!user && favoriteService.isFavorite(user.id, game.id));
     }
     const salesCount = salesService.getSalesCount(game.id);
+    const ownedGames = useOwnedGames(user?.id);
+    const isOwned = ownedGames.has(game.id);
     const isInCart = useAppSelector(selectIsInCart(game.id));
     const [toastMessage, setToastMessage] = useState<string | null>(null);
     const [toastType, setToastType] = useState<"success" | "warning">("success");
@@ -152,6 +155,10 @@ export default function GameItem({ game }: GameItemProps) {
     function handleAdd(e: React.MouseEvent) {
         e.preventDefault();
         e.stopPropagation();
+        if (isOwned) {
+            navigate("/library");
+            return;
+        }
         window.dispatchEvent(new CustomEvent("ata-cart-toast", { detail: toastId }));
         if (isInCart) {
             setToastMessage(t.gameDetail.inCart);
@@ -284,20 +291,37 @@ export default function GameItem({ game }: GameItemProps) {
                         </span>
                     </div>
 
-                    <button
-                        type="button"
-                        className={`game-card__cart-button ${isInCart ? "game-card__cart-button--in-cart" : ""}`}
-                        aria-label={
-                            isInCart
-                                ? `${game.title} ${t.gameDetail.inCart}`
-                                : `${t.home.addToCart} ${game.title}`
-                        }
-                        title={isInCart ? t.gameDetail.inCart : t.home.addToCart}
-                        onClick={handleAdd}
-                    >
-                        {isInCart ? <Check size={17} /> : <ShoppingCart size={17} />}
-                    </button>
+                    {!isOwned && (
+                        <button
+                            type="button"
+                            className={`game-card__cart-button ${isInCart ? "game-card__cart-button--in-cart" : ""}`}
+                            aria-label={
+                                isInCart
+                                    ? `${game.title} ${t.gameDetail.inCart}`
+                                    : `${t.home.addToCart} ${game.title}`
+                            }
+                            title={isInCart ? t.gameDetail.inCart : t.home.addToCart}
+                            onClick={handleAdd}
+                        >
+                            {isInCart ? <Check size={17} /> : <ShoppingCart size={17} />}
+                        </button>
+                    )}
                 </div>
+
+                {isOwned && (
+                    <Link
+                        to="/library"
+                        className="game-card__owned-btn"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <CheckCircle2 size={15} />
+                        <span>
+                            {locale === "vi"
+                                ? "Đã sở hữu • Xem trong Thư viện"
+                                : "Owned • View in Library"}
+                        </span>
+                    </Link>
+                )}
 
                 {toastMessage && (
                     <p

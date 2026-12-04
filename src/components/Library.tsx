@@ -6,6 +6,7 @@ import {
     ExternalLink,
     Gamepad2,
     Heart,
+    Key,
     LogIn,
     MessageSquare,
     Package,
@@ -21,8 +22,10 @@ import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { fetchGames, selectGames, selectGamesStatus } from "../store/gamesSlice";
 import { addToCart, selectIsInCart } from "../store/cartSlice";
 import { reviewService } from "../services/reviewService";
+import { orderService } from "../services/orderService";
 import { favoriteService } from "../services/favoriteService";
 import type { Game } from "../types/game";
+import type { Order } from "../types/order";
 import type { Review } from "../types/review";
 import { useI18n } from "../i18n/I18nContext";
 import { getLocalizedGame } from "../i18n/productI18n";
@@ -39,6 +42,7 @@ export default function Library() {
     const gamesStatus = useAppSelector(selectGamesStatus);
 
     const [purchasedIds, setPurchasedIds] = useState<string[]>([]);
+    const [userOrders, setUserOrders] = useState<Order[]>([]);
     const [userReviews, setUserReviews] = useState<Review[]>([]);
     const [favorites, setFavorites] = useState<string[]>([]);
     const [loading, setLoading] = useState(true);
@@ -58,6 +62,7 @@ export default function Library() {
         async function loadUserData() {
             if (!user) {
                 setPurchasedIds([]);
+                setUserOrders([]);
                 setUserReviews([]);
                 setFavorites([]);
                 setLoading(false);
@@ -66,19 +71,22 @@ export default function Library() {
 
             setLoading(true);
             try {
-                const [ids, reviews] = await Promise.all([
+                const [ids, reviews, orders] = await Promise.all([
                     reviewService.getPurchasedGameIds(user.id),
                     reviewService.getUserReviews(user.id),
+                    orderService.getUserOrders(user.id),
                 ]);
 
                 if (!isCancelled) {
                     setPurchasedIds(ids);
                     setUserReviews(reviews);
+                    setUserOrders(orders);
                     setFavorites(favoriteService.getFavorites(user.id));
                 }
             } catch {
                 if (!isCancelled) {
                     setPurchasedIds([]);
+                    setUserOrders([]);
                     setUserReviews([]);
                     setFavorites([]);
                 }
@@ -112,6 +120,34 @@ export default function Library() {
         }
         return map;
     }, [userReviews]);
+
+    const gameOrderMap = useMemo(() => {
+        const map = new Map<string, string>();
+        for (const order of userOrders) {
+            if (
+                order.status === "refunded" ||
+                order.status === "failed" ||
+                order.status === "pending"
+            ) {
+                continue;
+            }
+            if (Array.isArray(order.gameIds)) {
+                for (const gid of order.gameIds) {
+                    if (!map.has(gid)) {
+                        map.set(gid, order.id);
+                    }
+                }
+            }
+            if (Array.isArray(order.items)) {
+                for (const item of order.items) {
+                    if (!map.has(item.gameId)) {
+                        map.set(item.gameId, order.id);
+                    }
+                }
+            }
+        }
+        return map;
+    }, [userOrders]);
 
     const purchasedGames = useMemo(() => {
         return games.filter((g) => purchasedIds.includes(g.id));
@@ -305,6 +341,7 @@ export default function Library() {
                             <div className="library-page__grid">
                                 {filteredGames.map((game) => {
                                     const review = reviewsMap.get(game.id);
+                                    const orderId = gameOrderMap.get(game.id);
                                     const isFav = favorites.includes(game.id);
                                     const localized = getLocalizedGame(game, locale);
 
@@ -382,6 +419,15 @@ export default function Library() {
                                                 </div>
 
                                                 <div className="library-card__actions">
+                                                    <Link
+                                                        to={orderId ? `/orders?detail=${orderId}` : "/orders"}
+                                                        className="library-card__key-link"
+                                                    >
+                                                        <Key size={14} />
+                                                        <span>
+                                                            {isVi ? "Xem hóa đơn / Lấy Key" : "View Invoice / Get Key"}
+                                                        </span>
+                                                    </Link>
                                                     <Link
                                                         to={`/games/${game.id}`}
                                                         className="library-card__detail-link"

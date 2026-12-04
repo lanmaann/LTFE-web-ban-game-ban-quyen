@@ -5,6 +5,7 @@ import {
     Building2,
     Calendar,
     Check,
+    CheckCircle2,
     ChevronRight,
     Cpu,
     Flame,
@@ -30,6 +31,8 @@ import {
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { addToCart, selectIsInCart } from "../store/cartSlice";
 import { fetchGames, selectGames, selectGamesStatus } from "../store/gamesSlice";
+import { useAuth } from "../auth/useAuth";
+import { useOwnedGames } from "../hooks/useOwnedGames";
 import GameItem from "./GameItem";
 import StateMessage from "./StateMessage";
 import ReviewSection from "./ReviewSection";
@@ -79,11 +82,14 @@ export default function GameDetail() {
     const dispatch = useAppDispatch();
     const { t, locale, formatPrice } = useI18n();
     const isVi = locale === "vi";
+    const { user } = useAuth();
+    const ownedGames = useOwnedGames(user?.id);
 
     const storeGames = useAppSelector(selectGames);
 
     const status = useAppSelector(selectGamesStatus);
     const game = storeGames.find((g) => g.id === id) ?? null;
+    const isOwned = Boolean(game && ownedGames.has(game.id));
     const localizedGame = useMemo(
         () => (game ? getLocalizedGame(game, locale) : null),
         [game, locale]
@@ -323,7 +329,7 @@ export default function GameDetail() {
     const savingsAmount = hasDiscount && game ? game.originalPrice - game.price : 0;
 
     function handleAddToCart() {
-        if (!game) return;
+        if (!game || isOwned) return;
         if (isInCart) {
             setCartToastMessage(t.gameDetail.inCart);
             setCartToastType("warning");
@@ -340,6 +346,10 @@ export default function GameDetail() {
 
     function handleBuyNow() {
         if (!game) return;
+        if (isOwned) {
+            navigate("/library");
+            return;
+        }
         if (!isInCart) {
             dispatch(addToCart(game));
         }
@@ -803,42 +813,55 @@ export default function GameDetail() {
                                         )}
                                     </div>
                                     <div className="game-detail__actions">
-                                        <button
-                                            type="button"
-                                            className={`game-detail__add-cart-btn ${isInCart ? "in-cart" : ""} ${addedToCart ? "added" : ""}`}
-                                            onClick={handleAddToCart}
-                                            aria-label={
-                                                isInCart
-                                                    ? `${localizedGame.title} ${t.gameDetail.inCart}`
-                                                    : `${t.gameDetail.addToCart} ${localizedGame.title}`
-                                            }
-                                        >
-                                            {isInCart ? (
-                                                <>
-                                                    <Check size={20} />
-                                                    <span>{t.gameDetail.inCart}</span>
-                                                </>
-                                            ) : addedToCart ? (
-                                                <>
-                                                    <Check size={20} />
-                                                    <span>{isVi ? "Đã thêm vào giỏ!" : "Added to cart!"}</span>
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <ShoppingCart size={20} />
-                                                    <span>{t.gameDetail.addToCart}</span>
-                                                </>
-                                            )}
-                                        </button>
+                                        {isOwned ? (
+                                            <Link to="/library" className="game-detail__owned-btn">
+                                                <CheckCircle2 size={20} />
+                                                <span>
+                                                    {isVi
+                                                        ? "Đã sở hữu • Xem trong Thư viện"
+                                                        : "Owned • View in Library"}
+                                                </span>
+                                            </Link>
+                                        ) : (
+                                            <>
+                                                <button
+                                                    type="button"
+                                                    className={`game-detail__add-cart-btn ${isInCart ? "in-cart" : ""} ${addedToCart ? "added" : ""}`}
+                                                    onClick={handleAddToCart}
+                                                    aria-label={
+                                                        isInCart
+                                                            ? `${localizedGame.title} ${t.gameDetail.inCart}`
+                                                            : `${t.gameDetail.addToCart} ${localizedGame.title}`
+                                                    }
+                                                >
+                                                    {isInCart ? (
+                                                        <>
+                                                            <Check size={20} />
+                                                            <span>{t.gameDetail.inCart}</span>
+                                                        </>
+                                                    ) : addedToCart ? (
+                                                        <>
+                                                            <Check size={20} />
+                                                            <span>{isVi ? "Đã thêm vào giỏ!" : "Added to cart!"}</span>
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <ShoppingCart size={20} />
+                                                            <span>{t.gameDetail.addToCart}</span>
+                                                        </>
+                                                    )}
+                                                </button>
 
-                                        <button
-                                            type="button"
-                                            className="game-detail__buy-now-btn"
-                                            onClick={handleBuyNow}
-                                        >
-                                            <Zap size={19} />
-                                            <span>{t.gameDetail.buyNow}</span>
-                                        </button>
+                                                <button
+                                                    type="button"
+                                                    className="game-detail__buy-now-btn"
+                                                    onClick={handleBuyNow}
+                                                >
+                                                    <Zap size={19} />
+                                                    <span>{t.gameDetail.buyNow}</span>
+                                                </button>
+                                            </>
+                                        )}
                                     </div>
 
                                     {cartToastMessage && (

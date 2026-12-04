@@ -5648,7 +5648,31 @@
 
 .library-card__actions {
     display: flex;
-    justify-content: flex-end;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.library-card__key-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 11px;
+    border-radius: 6px;
+    background: rgba(22, 116, 207, 0.16);
+    border: 1px solid rgba(98, 181, 255, 0.35);
+    color: #62b5ff;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.library-card__key-link:hover {
+    background: #1674cf;
+    border-color: #62b5ff;
+    color: #ffffff;
 }
 
 .library-card__detail-link {
@@ -11915,4 +11939,78 @@
     .favorites-action-btn {
         flex: 1;
     }
+}
+
+.game-detail__owned-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    padding: 14px 16px;
+    background: rgba(30, 131, 84, 0.22);
+    border: 1.5px solid rgba(114, 229, 173, 0.55);
+    border-radius: var(--radius-md);
+    color: #72e5ad;
+    font-size: 15px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: background 0.2s, border-color 0.2s, transform 0.2s;
+}
+
+.game-detail__owned-btn:hover {
+    background: rgba(30, 131, 84, 0.34);
+    border-color: #72e5ad;
+    color: #9bf0c7;
+    transform: translateY(-1px);
+}
+
+.game-card__owned-btn {
+    margin-top: 10px;
+    width: 100%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: 7px;
+    background: rgba(30, 131, 84, 0.2);
+    border: 1px solid rgba(114, 229, 173, 0.45);
+    color: #72e5ad;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: background 0.2s, border-color 0.2s, transform 0.2s;
+}
+
+.game-card__owned-btn:hover {
+    background: rgba(30, 131, 84, 0.32);
+    border-color: #72e5ad;
+    color: #9bf0c7;
+}
+
+:root[data-theme="light"] .game-detail__owned-btn,
+:root[data-theme="light"] .game-card__owned-btn {
+    background: #d9f5e8;
+    border-color: #86efac;
+    color: #047857;
+}
+
+:root[data-theme="light"] .game-detail__owned-btn:hover,
+:root[data-theme="light"] .game-card__owned-btn:hover {
+    background: #bbf7d0;
+    border-color: #34d399;
+    color: #065f46;
+}
+
+:root[data-theme="light"] .library-card__key-link {
+    background: #e3effb;
+    border-color: #b8d2ec;
+    color: #1674cf;
+}
+
+:root[data-theme="light"] .library-card__key-link:hover {
+    background: #1674cf;
+    border-color: #1674cf;
+    color: #ffffff;
 }
