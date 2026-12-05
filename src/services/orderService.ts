@@ -1,5 +1,6 @@
 import { api } from "./api";
 import { reviewService } from "./reviewService";
+import { emailService } from "./emailService";
 import type { Order, CreateOrderPayload, OrderItem } from "../types/order";
 import type { Game } from "../types/game";
 import type { UserAccount } from "../types/review";
@@ -282,7 +283,8 @@ export const orderService = {
         const getOrderFingerprint = (o: Order) => {
             const gamesKey = (o.gameIds || []).slice().sort().join(",");
             const timeRounded = Math.floor(new Date(o.createdAt).getTime() / 15000); // sai số 15s
-            return `${o.userId}__${o.totalAmount}__${gamesKey}__${timeRounded}`;
+            const giftKey = o.isGift ? `gift:${o.recipientEmail ?? ""}` : "self";
+            return `${o.userId}__${o.totalAmount}__${gamesKey}__${giftKey}__${timeRounded}`;
         };
 
         const resultMap = new Map<string, Order>();
@@ -378,6 +380,7 @@ export const orderService = {
                 price: backendPrice,
                 originalPrice: found.originalPrice,
                 coverImage: found.coverImage,
+                developer: found.developer,
             });
 
             subtotal += backendPrice;
@@ -392,11 +395,44 @@ export const orderService = {
     },
 
     async processOrder(payload: CreateOrderPayload): Promise<Order> {
+        if (payload.checkoutSessionId) {
+            const existingOrder = getStoredOrders().find(
+                (o) => o.checkoutSessionId === payload.checkoutSessionId && o.userId === payload.userId
+            );
+            if (existingOrder) {
+                return existingOrder;
+            }
+        }
+
+        const isGift = Boolean(payload.isGift);
+        if (isGift) {
+            const recipient = payload.recipientEmail?.trim() ?? "";
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (!recipient || !emailRegex.test(recipient)) {
+                throw new Error("Vui lòng nhập email người nhận hợp lệ.");
+            }
+            if (recipient.toLowerCase() === payload.userEmail.trim().toLowerCase()) {
+                throw new Error("Email người nhận không được trùng với email của bạn.");
+            }
+        } else {
+            const owned = await this.checkDuplicateOwnership(
+                payload.userId,
+                payload.items.map((item) => item.gameId)
+            );
+            if (owned.length > 0) {
+                throw new Error("Bạn đã sở hữu game này trong thư viện.");
+            }
+        }
+
         const tempOrderId = `ord-${Date.now()}`;
         const paidAt = new Date().toISOString();
-        const itemsWithKeys: OrderItem[] = payload.items.map((item) => ({
+        const itemsWithKeys: OrderItem[] = payload.items.map((item, idx) => ({
             ...item,
-            cdKey: generateCdKey(item.gameId, payload.userId),
+            cdKey: generateCdKey(
+                item.gameId,
+                payload.userId,
+                `${tempOrderId}-${idx}-${Math.random().toString(36).slice(2, 8)}`
+            ),
         }));
 
         const newOrder: Order = {
@@ -424,6 +460,11 @@ export const orderService = {
             },
             status: "completed",
             createdAt: paidAt,
+            isGift,
+            recipientEmail: isGift ? payload.recipientEmail?.trim() : undefined,
+            recipientName: isGift ? payload.recipientName?.trim() || undefined : undefined,
+            giftMessage: isGift ? payload.giftMessage?.trim() || undefined : undefined,
+            checkoutSessionId: payload.checkoutSessionId,
         };
 
         let savedOrder = newOrder;
@@ -440,18 +481,37 @@ export const orderService = {
 
         upsertStoredOrder(savedOrder, tempOrderId);
 
-        try {
-            const userRes = await api.get<UserAccount>(`/users/${payload.userId}`);
-            if (userRes.data) {
-                const existing = new Set(userRes.data.purchasedGames ?? []);
-                payload.items.forEach((item) => existing.add(item.gameId));
+        if (!isGift) {
+            try {
+                const userRes = await api.get<UserAccount>(`/users/${payload.userId}`);
+                if (userRes.data) {
+                    const existing = new Set(userRes.data.purchasedGames ?? []);
+                    payload.items.forEach((item) => existing.add(item.gameId));
 
-                await api.patch(`/users/${payload.userId}`, {
-                    purchasedGames: Array.from(existing),
-                });
+                    await api.patch(`/users/${payload.userId}`, {
+                        purchasedGames: Array.from(existing),
+                    });
+                }
+            } catch {
+                console.warn("Không thể cập nhật danh sách game đã mua lên Backend.");
             }
+        }
+
+        try {
+            const emailRecord = await emailService.sendOrderCdKeyEmail(savedOrder);
+            savedOrder = {
+                ...savedOrder,
+                emailDeliveryStatus: "sent",
+                emailSentAt: emailRecord.sentAt,
+                emailSentTo: emailRecord.to,
+            };
+            upsertStoredOrder(savedOrder);
         } catch {
-            console.warn("Không thể cập nhật danh sách game đã mua lên Backend.");
+            savedOrder = {
+                ...savedOrder,
+                emailDeliveryStatus: "failed",
+            };
+            upsertStoredOrder(savedOrder);
         }
 
         dispatchNotificationsUpdated();

@@ -125,6 +125,7 @@ export default function Library() {
         const map = new Map<string, string>();
         for (const order of userOrders) {
             if (
+                order.isGift ||
                 order.status === "refunded" ||
                 order.status === "failed" ||
                 order.status === "pending"

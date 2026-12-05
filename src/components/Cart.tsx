@@ -377,6 +377,11 @@ export default function Cart() {
                         id="checkout-btn"
                         className="cart-checkout-btn"
                         onClick={() => {
+                            try {
+                                sessionStorage.removeItem("ata-direct-checkout");
+                            } catch {
+                                // Ignore storage errors
+                            }
                             if (appliedVoucher) {
                                 localStorage.setItem("ata-applied-voucher", JSON.stringify(appliedVoucher));
                             } else {
