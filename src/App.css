@@ -5949,6 +5949,17 @@
     font-weight: 600;
 }
 
+.stepper-step--btn {
+    background: transparent;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+}
+
+.stepper-step--btn:disabled {
+    cursor: default;
+}
+
 .stepper-step__circle {
     display: flex;
     align-items: center;
@@ -12115,15 +12126,16 @@
 
 .checkout-gift-toggle {
     display: flex;
-    align-items: flex-start;
-    gap: 12px;
+    align-items: center;
+    gap: 10px;
     cursor: pointer;
 }
 
 .checkout-gift-toggle input[type="checkbox"] {
-    margin-top: 3px;
+    margin: 0;
     width: 18px;
     height: 18px;
+    flex-shrink: 0;
     accent-color: #ec4899;
     cursor: pointer;
 }
@@ -12131,13 +12143,18 @@
 .checkout-gift-toggle__icon {
     color: #f472b6;
     flex-shrink: 0;
-    margin-top: 2px;
+    display: block;
 }
 
 .checkout-gift-toggle__text {
     display: flex;
     flex-direction: column;
+    justify-content: center;
     gap: 4px;
+}
+
+.checkout-gift-toggle__text strong {
+    line-height: 1.25;
 }
 
 .checkout-gift-toggle__text span {
@@ -12333,4 +12350,19 @@
 :root[data-theme="light"] .checkout-email-delivery-box__preview {
     background: #ffffff;
     color: #172033;
+}
+
+.checkout-email-delivery-box--failed {
+    background: rgba(239, 68, 68, 0.08);
+    border-color: rgba(248, 113, 113, 0.4);
+}
+
+.checkout-email-delivery-box__status--failed {
+    color: var(--color-danger);
+}
+
+.checkout-email-delivery-box__error {
+    margin: 8px 0 0;
+    font-size: 13px;
+    color: var(--color-danger);
 }

@@ -505,13 +505,22 @@ export const orderService = {
                 emailSentAt: emailRecord.sentAt,
                 emailSentTo: emailRecord.to,
             };
-            upsertStoredOrder(savedOrder);
         } catch {
             savedOrder = {
                 ...savedOrder,
                 emailDeliveryStatus: "failed",
             };
-            upsertStoredOrder(savedOrder);
+        }
+
+        upsertStoredOrder(savedOrder);
+        try {
+            await api.patch(`/orders/${savedOrder.id}`, {
+                emailDeliveryStatus: savedOrder.emailDeliveryStatus,
+                emailSentAt: savedOrder.emailSentAt,
+                emailSentTo: savedOrder.emailSentTo,
+            });
+        } catch {
+            // Backend offline: localStorage already updated
         }
 
         dispatchNotificationsUpdated();

@@ -12,7 +12,7 @@ export interface SentEmailRecord {
     body: string;
     isGift: boolean;
     sentAt: string;
-    mode: "sandbox" | "emailjs" | "smtp";
+    mode: "emailjs" | "smtp";
 }
 
 function getStoredEmails(): SentEmailRecord[] {
@@ -58,52 +58,46 @@ export function buildGiftEmailContent(order: Order, item: OrderItem): {
     const senderName = order.userName?.trim() || order.userEmail || "Bạn của bạn";
     const developer = item.developer?.trim() || "Đang cập nhật";
     const giftMessage = order.giftMessage?.trim() || "Chúc bạn chơi game thật vui vẻ!";
-    const cdKey = item.cdKey || "Đang cấp phát";
+    const cdKey = item.cdKey?.trim() ?? "";
+    if (!cdKey) {
+        throw new Error("Game chưa được cấp CD-Key. Không thể tạo nội dung email quà tặng.");
+    }
 
-    const subject = `[SportStore / ATA GAME] Bạn nhận được quà tặng game ${item.title} từ ${senderName}`;
+
+    const subject = `🎁 [ATA GAMES] Bạn nhận được game ${item.title} từ ${senderName}`;
+
     const body = `Xin chào ${recipientName}!
 
-🎉 Tin vui! Bạn vừa nhận được một món quà đặc biệt từ ${senderName} thông qua SportStore.
-
-Người gửi đã dành tặng bạn một tựa game hấp dẫn. Hy vọng món quà này sẽ mang đến cho bạn những giờ phút giải trí tuyệt vời!
-
----
+🎉 Bạn vừa nhận được một món quà từ ${senderName} thông qua ATA GAMES.
 
 🎮 THÔNG TIN QUÀ TẶNG
+• Tên game: ${item.title}
+• Nhà phát triển: ${developer}
+• Người tặng: ${senderName}
 
-Tên game: ${item.title}
-
-Nhà phát triển: ${developer}
-
-Người tặng: ${senderName}
-
-Lời nhắn từ người tặng:
-
+💌 Lời nhắn:
 "${giftMessage}"
 
-🔑 CD-KEY KÍCH HOẠT GAME
-
+🔑 CD-KEY KÍCH HOẠT
 ${cdKey}
 
-Hướng dẫn nhận game:
-1. Sao chép CD-Key ở trên.
-2. Truy cập nền tảng phân phối game tương ứng (Steam, EA App hoặc nền tảng được chỉ định).
-3. Chọn chức năng kích hoạt sản phẩm.
-4. Nhập CD-Key để nhận game vào thư viện của bạn.
+📌 HƯỚNG DẪN
+1. Sao chép CD-Key phía trên.
+2. Truy cập nền tảng phân phối tương ứng.
+3. Chọn chức năng kích hoạt và nhập CD-Key để nhận game.
 
-Lưu ý: CD-Key chỉ sử dụng được một lần. Vui lòng không chia sẻ mã kích hoạt với người khác.
+Lưu ý: CD-Key chỉ sử dụng một lần. Vui lòng bảo mật mã kích hoạt.
 
----
+Cảm ơn bạn đã sử dụng ATA GAMES!
 
-❤️ Cảm ơn bạn đã là một phần của cộng đồng SportStore!
+Chúc bạn có những trải nghiệm chơi game tuyệt vời.
 
-Chúc bạn có những trải nghiệm chơi game thật tuyệt vời!
-
-ATA GAME – Kết nối đam mê, chia sẻ trải nghiệm.
-
-Email hỗ trợ: ${SUPPORT_EMAIL}`;
+ATA GAMES
+Kết nối đam mê, chia sẻ trải nghiệm.
+Hỗ trợ: ${SUPPORT_EMAIL}`;
 
     return { subject, body };
+
 }
 
 export function buildPersonalEmailContent(order: Order): {
@@ -146,7 +140,17 @@ export const emailService = {
     },
 
     async sendOrderCdKeyEmail(order: Order, forceResend = false): Promise<SentEmailRecord> {
+        if (order.status !== "completed") {
+            throw new Error("Đơn hàng chưa hoàn tất thanh toán. Không thể gửi email CD-Key.");
+        }
+
         if (!forceResend) {
+            if (order.emailDeliveryStatus === "sent") {
+                const existing = this.getSentEmailByOrderId(order.id);
+                if (existing) {
+                    return existing;
+                }
+            }
             const existing = this.getSentEmailByOrderId(order.id);
             if (existing) {
                 return existing;
@@ -154,23 +158,44 @@ export const emailService = {
         }
 
         const isGift = Boolean(order.isGift);
+        if (!order.items || order.items.length === 0) {
+            throw new Error("Đơn hàng không có game.");
+        }
+
+        if (isGift && order.items.length !== 1) {
+            throw new Error("Đơn hàng quà tặng chỉ được phép chứa một game.");
+        }
+
+        const firstItem = order.items[0];
+        if (isGift && !firstItem?.cdKey?.trim()) {
+            throw new Error("Game chưa được cấp CD-Key. Không thể gửi quà.");
+        }
+
+        if (!isGift && order.items.some((item) => !item.cdKey?.trim())) {
+            throw new Error("Đơn hàng có game chưa được cấp CD-Key.");
+        }
+
+        if (isGift && !order.recipientEmail?.trim()) {
+            throw new Error("Thiếu email người nhận quà.");
+        }
+
         const to = (isGift ? order.recipientEmail : order.userEmail)?.trim() ?? "";
         if (!to) {
             throw new Error("Không có địa chỉ email người nhận để gửi CD-Key.");
         }
 
-        const firstItem = order.items[0];
         const { subject, body } =
             isGift && firstItem
                 ? buildGiftEmailContent(order, firstItem)
                 : buildPersonalEmailContent(order);
 
-        let mode: "sandbox" | "emailjs" | "smtp" = "sandbox";
+        let mode: "emailjs" | "smtp" = "emailjs";
+        let sentSuccessfully = false;
 
         const mailApiUrl = import.meta.env.VITE_MAIL_API_URL as string | undefined;
-        if (mailApiUrl) {
+        if (mailApiUrl?.trim()) {
             try {
-                const res = await fetch(mailApiUrl, {
+                const res = await fetch(mailApiUrl.trim(), {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
@@ -181,9 +206,10 @@ export const emailService = {
                 });
                 if (res.ok) {
                     mode = "smtp";
+                    sentSuccessfully = true;
                 }
             } catch {
-
+                // Chuyển sang EmailJS
             }
         }
 
@@ -191,21 +217,21 @@ export const emailService = {
         const templateId = import.meta.env.VITE_EMAILJS_TEMPLATE_ID as string | undefined;
         const publicKey = import.meta.env.VITE_EMAILJS_PUBLIC_KEY as string | undefined;
 
-        const isConfiguredEmailJs =
-            Boolean(serviceId && templateId && publicKey) &&
-            !serviceId?.includes("service_e785ukq") &&
-            !templateId?.includes("template_zth3pka") &&
-            !publicKey?.includes("_3DjDVZW0DATNjNsV");
+        const isConfiguredEmailJs = Boolean(
+            serviceId?.trim() &&
+            templateId?.trim() &&
+            publicKey?.trim()
+        );
 
-        if (mode === "sandbox" && isConfiguredEmailJs) {
+        if (!sentSuccessfully && isConfiguredEmailJs) {
             try {
                 const res = await fetch("https://api.emailjs.com/api/v1.0/email/send", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
-                        service_id: serviceId,
-                        template_id: templateId,
-                        user_id: publicKey,
+                        service_id: serviceId!.trim(),
+                        template_id: templateId!.trim(),
+                        user_id: publicKey!.trim(),
                         template_params: {
                             to_email: to,
                             to_name: isGift ? getRecipientDisplayName(order) : order.userName || "Bạn",
@@ -220,12 +246,18 @@ export const emailService = {
                         },
                     }),
                 });
-                if (res.ok) {
-                    mode = "emailjs";
+                if (!res.ok) {
+                    throw new Error("EmailJS không gửi được email.");
                 }
-            } catch {
-                // Fallback to sandbox email log
+                mode = "emailjs";
+                sentSuccessfully = true;
+            } catch (error) {
+                console.error("EmailJS error:", error);
             }
+        }
+
+        if (!sentSuccessfully) {
+            throw new Error("Không thể gửi email. Vui lòng thử gửi lại.");
         }
 
         const record: SentEmailRecord = {
@@ -244,6 +276,7 @@ export const emailService = {
         try {
             await api.post("/emails", record);
         } catch {
+            // Optional json-server endpoint
         }
 
         return record;

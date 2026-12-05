@@ -1,4 +1,4 @@
-
+// @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
@@ -108,6 +108,14 @@ describe("Gift Game & Direct Checkout", () => {
         vi.spyOn(api, "post").mockRejectedValue(new Error("offline"));
         vi.spyOn(api, "patch").mockRejectedValue(new Error("offline"));
         vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+        vi.stubGlobal(
+            "fetch",
+            vi.fn().mockResolvedValue({
+                ok: true,
+                status: 200,
+                json: async () => ({}),
+            })
+        );
     });
 
     it("orderService: gift orders do not add game to buyer library and allow repeat gifting", async () => {
@@ -354,5 +362,76 @@ describe("Gift Game & Direct Checkout", () => {
             gameB.id,
             gameC.id,
         ]);
+    });
+
+    it("emailService: rejects invalid gift orders/missing CD-Key and marks failed when EmailJS fails", async () => {
+        await expect(
+            emailService.sendOrderCdKeyEmail({
+                id: "ord-no-key",
+                userId: mockUser.id,
+                userName: mockUser.name,
+                userEmail: mockUser.email,
+                gameIds: [gameD.id],
+                items: [{ gameId: gameD.id, title: gameD.title, price: gameD.price }],
+                subtotal: gameD.price,
+                discount: 0,
+                fee: 0,
+                totalAmount: gameD.price,
+                paymentMethod: "visa",
+                status: "completed",
+                createdAt: new Date().toISOString(),
+                isGift: true,
+                recipientEmail: "friend@example.com",
+            })
+        ).rejects.toThrow(/CD-Key/i);
+
+        await expect(
+            emailService.sendOrderCdKeyEmail({
+                id: "ord-multi-gift",
+                userId: mockUser.id,
+                userName: mockUser.name,
+                userEmail: mockUser.email,
+                gameIds: [gameA.id, gameB.id],
+                items: [
+                    { gameId: gameA.id, title: gameA.title, price: gameA.price, cdKey: "KEY-A" },
+                    { gameId: gameB.id, title: gameB.title, price: gameB.price, cdKey: "KEY-B" },
+                ],
+                subtotal: gameA.price + gameB.price,
+                discount: 0,
+                fee: 0,
+                totalAmount: gameA.price + gameB.price,
+                paymentMethod: "visa",
+                status: "completed",
+                createdAt: new Date().toISOString(),
+                isGift: true,
+                recipientEmail: "friend@example.com",
+            })
+        ).rejects.toThrow(/một game/i);
+
+        vi.stubGlobal(
+            "fetch",
+            vi.fn().mockResolvedValue({
+                ok: false,
+                status: 500,
+            })
+        );
+
+        const failedEmailOrder = await orderService.processOrder({
+            userId: mockUser.id,
+            userEmail: mockUser.email,
+            userName: mockUser.name,
+            items: [{ gameId: gameD.id, title: gameD.title, price: gameD.price }],
+            subtotal: gameD.originalPrice,
+            discount: 50000,
+            fee: 0,
+            totalAmount: gameD.price,
+            paymentMethod: "visa",
+            isGift: true,
+            recipientEmail: "friend@example.com",
+            checkoutSessionId: "fail-mail-sess-1",
+        });
+
+        expect(failedEmailOrder.emailDeliveryStatus).toBe("failed");
+        expect(emailService.getSentEmailByOrderId(failedEmailOrder.id)).toBeNull();
     });
 });

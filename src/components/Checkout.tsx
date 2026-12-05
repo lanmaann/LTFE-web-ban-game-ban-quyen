@@ -25,14 +25,11 @@ import {
     Copy,
     Check,
     User,
-    Send,
-    ExternalLink,
 } from "lucide-react";
 import { useAuth } from "../auth/useAuth";
 import { luckyWheelService } from "../services/luckyWheelService";
 import type { UserVoucher } from "../types/voucher";
 import type { Game } from "../types/game";
-import { emailService, buildMailtoUrl, type SentEmailRecord } from "../services/emailService";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import {
     selectCartItems,
@@ -163,8 +160,6 @@ export default function Checkout() {
         () => `cart-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
     );
     const [copiedKeyId, setCopiedKeyId] = useState<string | null>(null);
-    const [sentEmailRecord, setSentEmailRecord] = useState<SentEmailRecord | null>(null);
-    const [showEmailPreview, setShowEmailPreview] = useState(false);
 
     const [step, setStep] = useState<CheckoutStep>("review");
     const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("visa");
@@ -352,7 +347,6 @@ export default function Checkout() {
 
             const order = await orderService.processOrder(orderPayload);
             setCreatedOrder(order);
-            setSentEmailRecord(emailService.getSentEmailByOrderId(order.id));
             if (appliedVoucher?.id) {
                 luckyWheelService.markVoucherUsed(appliedVoucher.id);
             }
@@ -407,29 +401,47 @@ export default function Checkout() {
                 </div>
 
                 <div className="checkout-stepper" aria-label={t.checkout.title}>
-                    <div className={`stepper-step ${step === "review" ? "stepper-step--active" : "stepper-step--done"}`}>
+                    <button
+                        type="button"
+                        className={`stepper-step stepper-step--btn ${step === "review" ? "stepper-step--active" : "stepper-step--done"}`}
+                        disabled={step === "processing" || step === "result"}
+                        onClick={() => {
+                            if (step === "payment_select") {
+                                setStep("review");
+                            }
+                        }}
+                    >
                         <div className="stepper-step__circle">
                             1
                         </div>
                         <span className="stepper-step__label">{t.checkout.review}</span>
-                    </div>
+                    </button>
                     <div className="stepper-line" />
-                    <div
-                        className={`stepper-step ${
+                    <button
+                        type="button"
+                        className={`stepper-step stepper-step--btn ${
                             step === "payment_select"
                                 ? "stepper-step--active"
                                 : step === "processing" || step === "result"
                                 ? "stepper-step--done"
                                 : ""
                         }`}
+                        disabled={step === "processing" || step === "result"}
+                        onClick={() => {
+                            if (step === "review") {
+                                if (hasDuplicates || (!isGift && isCheckingDuplicates)) return;
+                                if (!validateGiftFields()) return;
+                                setStep("payment_select");
+                            }
+                        }}
                     >
                         <div className="stepper-step__circle">
                             2
                         </div>
                         <span className="stepper-step__label">{t.checkout.paymentMethod}</span>
-                    </div>
+                    </button>
                     <div className="stepper-line" />
-                    <div className={`stepper-step ${step === "result" ? "stepper-step--active" : ""}`}>
+                    <div className={`stepper-step ${step === "processing" || step === "result" ? "stepper-step--active" : ""}`}>
                         <div className="stepper-step__circle">3</div>
                         <span className="stepper-step__label">{t.checkout.result}</span>
                     </div>
@@ -556,11 +568,6 @@ export default function Checkout() {
                                     <strong>
                                         {isVi ? "Mua làm quà tặng cho bạn bè" : "Purchase as a gift for a friend"}
                                     </strong>
-                                    <span>
-                                        {isVi
-                                            ? "Gửi CD-Key trực tiếp đến email bạn bè. Game sẽ không thêm vào thư viện của bạn."
-                                            : "Send CD-Key directly to your friend's email. The game will not be added to your library."}
-                                    </span>
                                 </div>
                             </label>
 
@@ -1155,61 +1162,6 @@ export default function Checkout() {
                                             <span>{isVi ? "Lời nhắn:" : "Message:"}</span>{" "}
                                             <em>"{createdOrder.giftMessage}"</em>
                                         </p>
-                                    )}
-                                    <p className="checkout-gift-result-box__notice">
-                                        {isVi
-                                            ? "Game không được thêm vào thư viện của bạn. Mã CD-Key đã được cấp và gửi đến email bạn bè."
-                                            : "This game was not added to your library. The CD-Key has been issued and sent to your friend's email."}
-                                    </p>
-                                </div>
-                            )}
-
-                            {sentEmailRecord && (
-                                <div className="checkout-email-delivery-box" role="status">
-                                    <div className="checkout-email-delivery-box__top">
-                                        <div className="checkout-email-delivery-box__status">
-                                            <Send size={16} />
-                                            <span>
-                                                {sentEmailRecord.mode === "sandbox"
-                                                    ? isVi
-                                                        ? `Đã tạo email CD-Key tới ${sentEmailRecord.to} (Sandbox — cấu hình SMTP/EmailJS trong .env để gửi mail thật)`
-                                                        : `CD-Key email prepared for ${sentEmailRecord.to} (Sandbox — configure SMTP/EmailJS in .env for real delivery)`
-                                                    : isVi
-                                                    ? `Đã gửi email thật kèm CD-Key tới ${sentEmailRecord.to}`
-                                                    : `Real CD-Key email sent to ${sentEmailRecord.to}`}
-                                            </span>
-                                        </div>
-                                        <div className="checkout-email-delivery-box__actions">
-                                            <button
-                                                type="button"
-                                                className="order-game-item__copy-btn"
-                                                onClick={() => setShowEmailPreview((prev) => !prev)}
-                                            >
-                                                {showEmailPreview
-                                                    ? isVi
-                                                        ? "Ẩn nội dung email"
-                                                        : "Hide email content"
-                                                    : isVi
-                                                    ? "Xem nội dung email"
-                                                    : "Preview email"}
-                                            </button>
-                                            <a
-                                                href={buildMailtoUrl(
-                                                    sentEmailRecord.to,
-                                                    sentEmailRecord.subject,
-                                                    sentEmailRecord.body
-                                                )}
-                                                className="order-game-item__copy-btn"
-                                            >
-                                                <ExternalLink size={13} />{" "}
-                                                {isVi ? "Mở ứng dụng Mail" : "Open Mail App"}
-                                            </a>
-                                        </div>
-                                    </div>
-                                    {showEmailPreview && (
-                                        <pre className="checkout-email-delivery-box__preview">
-                                            {sentEmailRecord.body}
-                                        </pre>
                                     )}
                                 </div>
                             )}
