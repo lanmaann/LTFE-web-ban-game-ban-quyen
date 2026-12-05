@@ -18,6 +18,7 @@ import {
     Copy,
     Check,
     XCircle,
+    Gift,
 } from "lucide-react";
 import { useAuth } from "../auth/useAuth";
 import { orderService } from "../services/orderService";
@@ -299,6 +300,12 @@ export default function OrderHistory() {
                                             {new Date(order.createdAt).toLocaleString(isVi ? "vi-VN" : "en-US")}
                                         </span>
                                         {getPaymentBadge(order.paymentMethod)}
+                                        {order.isGift && (
+                                            <span className="order-gift-badge">
+                                                <Gift size={13} /> {isVi ? "Quà tặng" : "Gift"}
+                                                {order.recipientEmail ? ` → ${order.recipientEmail}` : ""}
+                                            </span>
+                                        )}
                                     </div>
 
                                     <div className="order-card__meta-right">
@@ -462,7 +469,7 @@ export default function OrderHistory() {
                                                 <XCircle size={13}/> {isVi ? "Đã từ chối hoàn tiền" : "Refund rejected"}
                                             </span>
                                         )}
-                                        {!isRefunded && (
+                                        {!isRefunded && !order.isGift && (
                                             <Link
                                                 to="/library"
                                                 className="order-card__view-lib-btn"
@@ -498,6 +505,31 @@ export default function OrderHistory() {
                             </button>
                         </div>
                         <div className="modal-box__body order-detail-modal-body">
+                            {selectedDetailOrder.isGift && (
+                                <div className="checkout-gift-result-box" role="status">
+                                    <div className="checkout-gift-result-box__header">
+                                        <Gift size={18} />
+                                        <strong>{isVi ? "Đơn hàng quà tặng bạn bè" : "Friend Gift Order"}</strong>
+                                    </div>
+                                    {selectedDetailOrder.recipientEmail && (
+                                        <p className="checkout-gift-result-box__row">
+                                            <span>{isVi ? "Email người nhận:" : "Recipient email:"}</span>{" "}
+                                            <strong>{selectedDetailOrder.recipientEmail}</strong>
+                                        </p>
+                                    )}
+                                    {selectedDetailOrder.giftMessage && (
+                                        <p className="checkout-gift-result-box__row">
+                                            <span>{isVi ? "Lời nhắn:" : "Message:"}</span>{" "}
+                                            <em>"{selectedDetailOrder.giftMessage}"</em>
+                                        </p>
+                                    )}
+                                    <p className="checkout-gift-result-box__notice">
+                                        {isVi
+                                            ? "Game trong đơn quà tặng không được thêm vào thư viện của bạn."
+                                            : "Games in a gift order are not added to your library."}
+                                    </p>
+                                </div>
+                            )}
                             {selectedDetailOrder.status === "refunded" && (
                                 <div className="order-detail-refund-banner order-detail-refund-banner--refunded">
                                     <div className="order-detail-refund-banner__header">

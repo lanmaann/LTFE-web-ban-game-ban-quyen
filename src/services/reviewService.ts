@@ -172,6 +172,7 @@ export const reviewService = {
         const refundedGameIds = new Set<string>();
 
         allUserOrders.forEach((order) => {
+            if (order.isGift) return;
             if (Array.isArray(order.gameIds)) {
                 if (order.status === "refunded") {
                     order.gameIds.forEach((id) => refundedGameIds.add(id));

@@ -38,6 +38,7 @@ export interface Order {
     totalAmount?: number;
     status: string;
     createdAt: string;
+    isGift?: boolean;
 }
 
 export interface UserAccount {

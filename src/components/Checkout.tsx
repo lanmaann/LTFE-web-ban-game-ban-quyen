@@ -19,10 +19,17 @@ import {
     CheckCircle,
     Ticket,
     FileText,
+    Gift,
+    Mail,
+    MessageSquare,
+    Copy,
+    Check,
+    User,
 } from "lucide-react";
 import { useAuth } from "../auth/useAuth";
 import { luckyWheelService } from "../services/luckyWheelService";
 import type { UserVoucher } from "../types/voucher";
+import type { Game } from "../types/game";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import {
     selectCartItems,
@@ -39,6 +46,28 @@ import { useI18n } from "../i18n/I18nContext";
 
 type CheckoutStep = "review" | "payment_select" | "processing" | "result";
 
+interface DirectCheckoutSession {
+    sessionId: string;
+    game: Game;
+    isGift: boolean;
+}
+
+const DIRECT_CHECKOUT_STORAGE_KEY = "ata-direct-checkout";
+
+function readDirectCheckoutFromStorage(): DirectCheckoutSession | null {
+    try {
+        const raw = sessionStorage.getItem(DIRECT_CHECKOUT_STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw) as DirectCheckoutSession;
+        if (parsed && parsed.game && parsed.game.id) {
+            return parsed;
+        }
+        return null;
+    } catch {
+        return null;
+    }
+}
+
 const TEST_CARDS = {
     number: "4242 4242 4242 4242",
     holder: "NGUYEN VAN A",
@@ -53,14 +82,51 @@ export default function Checkout() {
     const { t, locale, formatPrice } = useI18n();
     const isVi = locale === "vi";
 
+    const locationState = location.state as {
+        appliedVoucher?: UserVoucher;
+        directCheckout?: DirectCheckoutSession;
+    } | null;
+
+    const [directCheckout] = useState<DirectCheckoutSession | null>(() => {
+        if (locationState?.directCheckout) return locationState.directCheckout;
+        if (locationState?.appliedVoucher) return null;
+        return readDirectCheckoutFromStorage();
+    });
+
+    const isDirectCheckout = Boolean(directCheckout);
+
     const cartItems = useAppSelector(selectCartItems);
     const cartTotal = useAppSelector(selectCartTotal);
     const originalTotal = useAppSelector(selectCartOriginalTotal);
     const savings = useAppSelector(selectCartSavings);
     const allGames = useAppSelector(selectGames);
 
+    const checkoutItems = useMemo(
+        () => (directCheckout ? [{ game: directCheckout.game, quantity: 1 }] : cartItems),
+        [directCheckout, cartItems]
+    );
+
+    const checkoutTotal = useMemo(
+        () => (directCheckout ? directCheckout.game.price : cartTotal),
+        [directCheckout, cartTotal]
+    );
+
+    const checkoutOriginalTotal = useMemo(
+        () => (directCheckout ? directCheckout.game.originalPrice : originalTotal),
+        [directCheckout, originalTotal]
+    );
+
+    const checkoutSavings = useMemo(
+        () =>
+            directCheckout
+                ? Math.max(0, directCheckout.game.originalPrice - directCheckout.game.price)
+                : savings,
+        [directCheckout, savings]
+    );
+
     const [appliedVoucher, setAppliedVoucher] = useState<UserVoucher | null>(() => {
-        const stateVoucher = (location.state as { appliedVoucher?: UserVoucher } | null)?.appliedVoucher;
+        if (directCheckout) return null;
+        const stateVoucher = locationState?.appliedVoucher;
         if (stateVoucher) return stateVoucher;
         try {
             const raw = localStorage.getItem("ata-applied-voucher");
@@ -75,15 +141,25 @@ export default function Checkout() {
     const voucherDiscount = useMemo(() => {
         if (!appliedVoucher) return 0;
         if (appliedVoucher.type === "PERCENT") {
-            return Math.round((cartTotal * appliedVoucher.value) / 100);
+            return Math.round((checkoutTotal * appliedVoucher.value) / 100);
         }
         if (appliedVoucher.type === "FIXED") {
-            return Math.min(cartTotal, appliedVoucher.value);
+            return Math.min(checkoutTotal, appliedVoucher.value);
         }
         return 0;
-    }, [appliedVoucher, cartTotal]);
+    }, [appliedVoucher, checkoutTotal]);
 
-    const finalTotal = Math.max(0, cartTotal - voucherDiscount);
+    const finalTotal = Math.max(0, checkoutTotal - voucherDiscount);
+
+    const [isGift, setIsGift] = useState<boolean>(() => Boolean(directCheckout?.isGift));
+    const [recipientName, setRecipientName] = useState("");
+    const [recipientEmail, setRecipientEmail] = useState("");
+    const [giftMessage, setGiftMessage] = useState("");
+    const [giftEmailError, setGiftEmailError] = useState("");
+    const [cartSessionId] = useState(
+        () => `cart-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+    );
+    const [copiedKeyId, setCopiedKeyId] = useState<string | null>(null);
 
     const [step, setStep] = useState<CheckoutStep>("review");
     const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("visa");
@@ -105,7 +181,10 @@ export default function Checkout() {
 
     const [qrSecondsLeft, setQrSecondsLeft] = useState(900);
 
-    const cartGameIds = useMemo(() => cartItems.map((item) => item.game.id), [cartItems]);
+    const checkoutGameIds = useMemo(
+        () => checkoutItems.map((item) => item.game.id),
+        [checkoutItems]
+    );
 
     useEffect(() => {
         let isCurrent = true;
@@ -113,7 +192,7 @@ export default function Checkout() {
             if (!user) return;
             setIsCheckingDuplicates(true);
             try {
-                const owned = await orderService.checkDuplicateOwnership(user.id, cartGameIds);
+                const owned = await orderService.checkDuplicateOwnership(user.id, checkoutGameIds);
                 if (isCurrent) {
                     setOwnedGameIds(owned);
                 }
@@ -127,7 +206,7 @@ export default function Checkout() {
         return () => {
             isCurrent = false;
         };
-    }, [user, cartGameIds]);
+    }, [user, checkoutGameIds]);
 
     useEffect(() => {
         if (paymentMethod !== "qr" && paymentMethod !== "ewallet") return;
@@ -143,7 +222,35 @@ export default function Checkout() {
         return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
     };
 
-    const hasDuplicates = ownedGameIds.length > 0;
+    const blockingOwnedIds = isGift ? [] : ownedGameIds;
+    const hasDuplicates = blockingOwnedIds.length > 0;
+
+    const validateGiftFields = (): boolean => {
+        if (!isGift) {
+            setGiftEmailError("");
+            return true;
+        }
+        const trimmed = recipientEmail.trim();
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!trimmed || !emailRegex.test(trimmed)) {
+            setGiftEmailError(
+                isVi
+                    ? "Vui lòng nhập email người nhận hợp lệ."
+                    : "Please enter a valid recipient email."
+            );
+            return false;
+        }
+        if (user?.email && trimmed.toLowerCase() === user.email.trim().toLowerCase()) {
+            setGiftEmailError(
+                isVi
+                    ? "Email người nhận không được trùng với email tài khoản của bạn."
+                    : "Recipient email cannot be the same as your account email."
+            );
+            return false;
+        }
+        setGiftEmailError("");
+        return true;
+    };
 
     const fillSandboxCard = () => {
         setCardNumber(TEST_CARDS.number);
@@ -175,6 +282,11 @@ export default function Checkout() {
     const handleExecutePayment = async () => {
         if (!user || isExecutingPayment) return;
 
+        if (!validateGiftFields()) {
+            setStep("review");
+            return;
+        }
+
         if (paymentMethod === "visa" && !validateCard()) {
             return;
         }
@@ -189,7 +301,7 @@ export default function Checkout() {
 
             setProcessingStepText(t.checkout.validating);
             const validation = await orderService.validateCartAndPrices(
-                cartItems.map((ci) => ({ gameId: ci.game.id, clientPrice: ci.game.price })),
+                checkoutItems.map((ci) => ({ gameId: ci.game.id, clientPrice: ci.game.price })),
                 allGames
             );
 
@@ -211,11 +323,16 @@ export default function Checkout() {
                 userEmail: user.email,
                 userName: user.name,
                 items: validation.validatedItems,
-                subtotal: originalTotal,
-                discount: savings + voucherDiscount,
+                subtotal: checkoutOriginalTotal,
+                discount: checkoutSavings + voucherDiscount,
                 fee: 0,
                 totalAmount: finalTotal,
                 paymentMethod,
+                isGift,
+                recipientEmail: isGift ? recipientEmail.trim() : undefined,
+                recipientName: isGift ? recipientName.trim() || undefined : undefined,
+                giftMessage: isGift ? giftMessage.trim() || undefined : undefined,
+                checkoutSessionId: directCheckout?.sessionId ?? cartSessionId,
                 cardDetails:
                     paymentMethod === "visa"
                         ? {
@@ -233,8 +350,16 @@ export default function Checkout() {
             if (appliedVoucher?.id) {
                 luckyWheelService.markVoucherUsed(appliedVoucher.id);
             }
-            localStorage.removeItem("ata-applied-voucher");
-            dispatch(clearCart());
+            if (isDirectCheckout) {
+                try {
+                    sessionStorage.removeItem(DIRECT_CHECKOUT_STORAGE_KEY);
+                } catch {
+                    // Ignore storage errors
+                }
+            } else {
+                localStorage.removeItem("ata-applied-voucher");
+                dispatch(clearCart());
+            }
 
             setStep("result");
         } catch (err: unknown) {
@@ -246,7 +371,7 @@ export default function Checkout() {
         }
     };
 
-    if (cartItems.length === 0 && step !== "result") {
+    if (checkoutItems.length === 0 && step !== "result") {
         return (
             <div className="checkout-page">
                 <div className="checkout-empty">
@@ -276,29 +401,47 @@ export default function Checkout() {
                 </div>
 
                 <div className="checkout-stepper" aria-label={t.checkout.title}>
-                    <div className={`stepper-step ${step === "review" ? "stepper-step--active" : "stepper-step--done"}`}>
+                    <button
+                        type="button"
+                        className={`stepper-step stepper-step--btn ${step === "review" ? "stepper-step--active" : "stepper-step--done"}`}
+                        disabled={step === "processing" || step === "result"}
+                        onClick={() => {
+                            if (step === "payment_select") {
+                                setStep("review");
+                            }
+                        }}
+                    >
                         <div className="stepper-step__circle">
                             1
                         </div>
                         <span className="stepper-step__label">{t.checkout.review}</span>
-                    </div>
+                    </button>
                     <div className="stepper-line" />
-                    <div
-                        className={`stepper-step ${
+                    <button
+                        type="button"
+                        className={`stepper-step stepper-step--btn ${
                             step === "payment_select"
                                 ? "stepper-step--active"
                                 : step === "processing" || step === "result"
                                 ? "stepper-step--done"
                                 : ""
                         }`}
+                        disabled={step === "processing" || step === "result"}
+                        onClick={() => {
+                            if (step === "review") {
+                                if (hasDuplicates || (!isGift && isCheckingDuplicates)) return;
+                                if (!validateGiftFields()) return;
+                                setStep("payment_select");
+                            }
+                        }}
                     >
                         <div className="stepper-step__circle">
                             2
                         </div>
                         <span className="stepper-step__label">{t.checkout.paymentMethod}</span>
-                    </div>
+                    </button>
                     <div className="stepper-line" />
-                    <div className={`stepper-step ${step === "result" ? "stepper-step--active" : ""}`}>
+                    <div className={`stepper-step ${step === "processing" || step === "result" ? "stepper-step--active" : ""}`}>
                         <div className="stepper-step__circle">3</div>
                         <span className="stepper-step__label">{t.checkout.result}</span>
                     </div>
@@ -317,18 +460,20 @@ export default function Checkout() {
                                         {t.checkout.duplicateText}
                                     </p>
                                     <ul className="checkout-alert__list">
-                                        {cartItems
+                                        {checkoutItems
                                             .filter((item) => ownedGameIds.includes(item.game.id))
                                             .map((item) => (
                                                 <li key={item.game.id} className="checkout-alert__item">
                                                     <span>{item.game.title}</span>
-                                                    <button
-                                                        type="button"
-                                                        className="checkout-alert__remove-btn"
-                                                        onClick={() => dispatch(removeFromCart(item.game.id))}
-                                                    >
-                                                        <Trash2 size={13} /> {t.checkout.removeFromOrder}
-                                                    </button>
+                                                    {!isDirectCheckout && (
+                                                        <button
+                                                            type="button"
+                                                            className="checkout-alert__remove-btn"
+                                                            onClick={() => dispatch(removeFromCart(item.game.id))}
+                                                        >
+                                                            <Trash2 size={13} /> {t.checkout.removeFromOrder}
+                                                        </button>
+                                                    )}
                                                 </li>
                                             ))}
                                     </ul>
@@ -339,12 +484,23 @@ export default function Checkout() {
                         <div className="checkout-card">
                             <div className="checkout-card__header">
                                 <h2 className="checkout-card__title">
-                                    {t.checkout.digitalList(cartItems.length)}
+                                    {t.checkout.digitalList(checkoutItems.length)}
                                 </h2>
+                                {isDirectCheckout && (
+                                    <span className="checkout-badge checkout-badge--direct">
+                                        {isGift
+                                            ? isVi
+                                                ? "Mua tặng bạn bè"
+                                                : "Gift Checkout"
+                                            : isVi
+                                            ? "Mua ngay"
+                                            : "Direct Checkout"}
+                                    </span>
+                                )}
                             </div>
 
                             <ul className="checkout-items-list" role="list">
-                                {cartItems.map(({ game }) => {
+                                {checkoutItems.map(({ game }) => {
                                     const isOwned = ownedGameIds.includes(game.id);
                                     return (
                                         <li key={game.id} className="checkout-item">
@@ -357,9 +513,14 @@ export default function Checkout() {
                                             <div className="checkout-item__details">
                                                 <div className="checkout-item__top">
                                                     <h3 className="checkout-item__title">{game.title}</h3>
-                                                    {isOwned && (
+                                                    {isOwned && !isGift && (
                                                         <span className="checkout-badge checkout-badge--owned">
                                                             {t.checkout.alreadyOwned}
+                                                        </span>
+                                                    )}
+                                                    {isGift && (
+                                                        <span className="checkout-badge checkout-badge--gift">
+                                                            <Gift size={12} /> {isVi ? "Quà tặng" : "Gift"}
                                                         </span>
                                                     )}
                                                 </div>
@@ -368,7 +529,13 @@ export default function Checkout() {
                                                 </p>
                                                 <div className="checkout-item__digital-note">
                                                     <ShieldCheck size={14} />
-                                                    <span>{t.checkout.digitalNote}</span>
+                                                    <span>
+                                                        {isGift
+                                                            ? isVi
+                                                                ? "CD-Key sẽ được gửi đến email người nhận"
+                                                                : "CD-Key will be sent to recipient's email"
+                                                            : t.checkout.digitalNote}
+                                                    </span>
                                                 </div>
                                             </div>
                                             <div className="checkout-item__price">
@@ -383,6 +550,89 @@ export default function Checkout() {
                                     );
                                 })}
                             </ul>
+                        </div>
+
+                        <div className="checkout-card checkout-gift-card">
+                            <label className="checkout-gift-toggle" htmlFor="checkout-is-gift">
+                                <input
+                                    id="checkout-is-gift"
+                                    type="checkbox"
+                                    checked={isGift}
+                                    onChange={(e) => {
+                                        setIsGift(e.target.checked);
+                                        setGiftEmailError("");
+                                    }}
+                                />
+                                <Gift size={18} className="checkout-gift-toggle__icon" />
+                                <div className="checkout-gift-toggle__text">
+                                    <strong>
+                                        {isVi ? "Mua làm quà tặng cho bạn bè" : "Purchase as a gift for a friend"}
+                                    </strong>
+                                </div>
+                            </label>
+
+                            {isGift && (
+                                <div className="checkout-gift-fields">
+                                    <div className="form-group">
+                                        <label htmlFor="gift-recipient-name" className="form-label">
+                                            <User size={14} />{" "}
+                                            {isVi ? "Tên người nhận (tùy chọn)" : "Recipient name (optional)"}
+                                        </label>
+                                        <input
+                                            id="gift-recipient-name"
+                                            type="text"
+                                            className="form-input"
+                                            placeholder={isVi ? "Ví dụ: Minh Anh" : "e.g. Alex"}
+                                            value={recipientName}
+                                            onChange={(e) => setRecipientName(e.target.value)}
+                                        />
+                                    </div>
+
+                                    <div className="form-group">
+                                        <label htmlFor="gift-recipient-email" className="form-label">
+                                            <Mail size={14} />{" "}
+                                            {isVi ? "Email người nhận" : "Recipient email"}{" "}
+                                            <span className="text-danger">*</span>
+                                        </label>
+                                        <input
+                                            id="gift-recipient-email"
+                                            type="email"
+                                            className={`form-input ${giftEmailError ? "form-input--error" : ""}`}
+                                            placeholder="friend@example.com"
+                                            value={recipientEmail}
+                                            onChange={(e) => {
+                                                setRecipientEmail(e.target.value);
+                                                if (giftEmailError) setGiftEmailError("");
+                                            }}
+                                        />
+                                        {giftEmailError && (
+                                            <span className="form-error" role="alert">
+                                                {giftEmailError}
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    <div className="form-group">
+                                        <label htmlFor="gift-message" className="form-label">
+                                            <MessageSquare size={14} />{" "}
+                                            {isVi ? "Lời nhắn tặng (tùy chọn)" : "Gift message (optional)"}
+                                        </label>
+                                        <textarea
+                                            id="gift-message"
+                                            rows={3}
+                                            maxLength={300}
+                                            className="form-input checkout-gift-textarea"
+                                            placeholder={
+                                                isVi
+                                                    ? "Chúc bạn chơi game thật vui vẻ!"
+                                                    : "Have fun playing this game!"
+                                            }
+                                            value={giftMessage}
+                                            onChange={(e) => setGiftMessage(e.target.value)}
+                                        />
+                                    </div>
+                                </div>
+                            )}
                         </div>
 
                         <div className="checkout-notice">
@@ -404,13 +654,13 @@ export default function Checkout() {
 
                             <div className="checkout-summary-card__rows">
                                 <div className="checkout-summary-card__row">
-                                    <span>{t.checkout.subtotalGames(cartItems.length)}</span>
-                                    <span>{formatPrice(originalTotal)}</span>
+                                    <span>{t.checkout.subtotalGames(checkoutItems.length)}</span>
+                                    <span>{formatPrice(checkoutOriginalTotal)}</span>
                                 </div>
-                                {savings > 0 && (
+                                {checkoutSavings > 0 && (
                                     <div className="checkout-summary-card__row checkout-summary-card__row--saving">
                                         <span>{t.checkout.promotion}</span>
-                                        <span>- {formatPrice(savings)}</span>
+                                        <span>- {formatPrice(checkoutSavings)}</span>
                                     </div>
                                 )}
                                 <div className="checkout-summary-card__row">
@@ -419,7 +669,13 @@ export default function Checkout() {
                                 </div>
                                 <div className="checkout-summary-card__row">
                                     <span>{t.checkout.deliveryMethod}</span>
-                                    <span>{t.checkout.onlineLibrary}</span>
+                                    <span>
+                                        {isGift
+                                            ? isVi
+                                                ? "Gửi CD-Key qua Email"
+                                                : "CD-Key via Email"
+                                            : t.checkout.onlineLibrary}
+                                    </span>
                                 </div>
 
                                 {voucherDiscount > 0 && (
@@ -472,7 +728,7 @@ export default function Checkout() {
                                             type="button"
                                             className="checkout-voucher-btn"
                                             onClick={() => {
-                                                const res = luckyWheelService.validateAndApplyVoucher(voucherCodeInput, cartTotal, user?.id, locale);
+                                                const res = luckyWheelService.validateAndApplyVoucher(voucherCodeInput, checkoutTotal, user?.id, locale);
                                                 if (res.success && res.voucher) {
                                                     setAppliedVoucher(res.voucher);
                                                     setVoucherError("");
@@ -492,8 +748,11 @@ export default function Checkout() {
                             <button
                                 type="button"
                                 className="checkout-btn checkout-btn--primary checkout-btn--full"
-                                disabled={hasDuplicates || isCheckingDuplicates}
-                                onClick={() => setStep("payment_select")}
+                                disabled={hasDuplicates || (!isGift && isCheckingDuplicates)}
+                                onClick={() => {
+                                    if (!validateGiftFields()) return;
+                                    setStep("payment_select");
+                                }}
                             >
                                 <span>{t.checkout.continuePaymentMethod}</span>
                                 <ArrowRight size={18} />
@@ -505,8 +764,16 @@ export default function Checkout() {
                                 </p>
                             )}
 
-                            <Link to="/cart" className="checkout-btn checkout-btn--ghost checkout-btn--full">
-                                <ArrowLeft size={16} /> {t.checkout.back}
+                            <Link
+                                to={isDirectCheckout && directCheckout ? `/games/${directCheckout.game.id}` : "/cart"}
+                                className="checkout-btn checkout-btn--ghost checkout-btn--full"
+                            >
+                                <ArrowLeft size={16} />{" "}
+                                {isDirectCheckout
+                                    ? isVi
+                                        ? "Quay lại chi tiết game"
+                                        : "Back to game details"
+                                    : t.checkout.back}
                             </Link>
                         </div>
                     </aside>
@@ -777,18 +1044,24 @@ export default function Checkout() {
                             <div className="checkout-summary-card__rows">
                                 <div className="checkout-summary-card__row">
                                     <span>{t.checkout.subtotal}</span>
-                                    <span>{formatPrice(originalTotal)}</span>
+                                    <span>{formatPrice(checkoutOriginalTotal)}</span>
                                 </div>
-                                {savings > 0 && (
+                                {checkoutSavings > 0 && (
                                     <div className="checkout-summary-card__row checkout-summary-card__row--saving">
                                         <span>{t.checkout.discount}</span>
-                                        <span>- {formatPrice(savings)}</span>
+                                        <span>- {formatPrice(checkoutSavings)}</span>
                                     </div>
                                 )}
                                 {voucherDiscount > 0 && (
                                     <div className="checkout-summary-card__row checkout-summary-card__row--saving">
                                         <span>{t.cart.voucher}</span>
                                         <span>- {formatPrice(voucherDiscount)}</span>
+                                    </div>
+                                )}
+                                {isGift && (
+                                    <div className="checkout-summary-card__row">
+                                        <span>{isVi ? "Người nhận quà" : "Gift recipient"}</span>
+                                        <span className="checkout-summary-card__gift-email">{recipientEmail.trim()}</span>
                                     </div>
                                 )}
                                 <div className="checkout-summary-card__row">
@@ -846,7 +1119,13 @@ export default function Checkout() {
                                 <CheckCircle size={56} />
                             </div>
 
-                            <h2 className="checkout-result-card__title">{t.checkout.successTitle}</h2>
+                            <h2 className="checkout-result-card__title">
+                                {createdOrder.isGift
+                                    ? isVi
+                                        ? "Thanh toán quà tặng thành công!"
+                                        : "Gift payment completed successfully!"
+                                    : t.checkout.successTitle}
+                            </h2>
                             <div className="checkout-result-meta">
                                 <div>
                                     <span className="checkout-result-meta__label">{t.checkout.orderId}</span>
@@ -865,21 +1144,82 @@ export default function Checkout() {
                                     </strong>
                                 </div>
                             </div>
+
+                            {createdOrder.isGift && (
+                                <div className="checkout-gift-result-box" role="status">
+                                    <div className="checkout-gift-result-box__header">
+                                        <Gift size={18} />
+                                        <strong>
+                                            {isVi ? "Đơn hàng quà tặng" : "Gift Order"}
+                                        </strong>
+                                    </div>
+                                    <p className="checkout-gift-result-box__row">
+                                        <span>{isVi ? "Email người nhận:" : "Recipient email:"}</span>{" "}
+                                        <strong>{createdOrder.recipientEmail}</strong>
+                                    </p>
+                                    {createdOrder.giftMessage && (
+                                        <p className="checkout-gift-result-box__row">
+                                            <span>{isVi ? "Lời nhắn:" : "Message:"}</span>{" "}
+                                            <em>"{createdOrder.giftMessage}"</em>
+                                        </p>
+                                    )}
+                                </div>
+                            )}
+
                             <div className="order-games-box">
                                 <h3 className="order-games-box__title">
-                                  {t.checkout.gamesReady}
+                                    {createdOrder.isGift
+                                        ? isVi
+                                            ? "Mã CD-Key quà tặng đã được cấp:"
+                                            : "Issued Gift CD-Keys:"
+                                        : t.checkout.gamesReady}
                                 </h3>
                                 <ul className="order-games-list">
                                     {createdOrder.items.map((item) => (
                                         <li key={item.gameId} className="order-game-item">
                                             <div className="order-game-item__info">
                                                 <strong className="order-game-item__name">{item.title}</strong>
-                                                <span className="order-game-item__tag">
-                                                    {t.checkout.digitalNote.replace("key", "")}
-                                                </span>
+                                                {createdOrder.isGift && item.cdKey ? (
+                                                    <div className="order-game-item__gift-key-row">
+                                                        <code className="order-game-item__cdkey">{item.cdKey}</code>
+                                                        <button
+                                                            type="button"
+                                                            className="order-game-item__copy-btn"
+                                                            onClick={() => {
+                                                                if (navigator.clipboard && item.cdKey) {
+                                                                    void navigator.clipboard.writeText(item.cdKey);
+                                                                    setCopiedKeyId(item.gameId);
+                                                                    window.setTimeout(() => setCopiedKeyId(null), 1800);
+                                                                }
+                                                            }}
+                                                        >
+                                                            {copiedKeyId === item.gameId ? (
+                                                                <>
+                                                                    <Check size={13} /> {isVi ? "Đã chép" : "Copied"}
+                                                                </>
+                                                            ) : (
+                                                                <>
+                                                                    <Copy size={13} /> {isVi ? "Sao chép" : "Copy"}
+                                                                </>
+                                                            )}
+                                                        </button>
+                                                    </div>
+                                                ) : (
+                                                    <span className="order-game-item__tag">
+                                                        {t.checkout.digitalNote.replace("key", "")}
+                                                    </span>
+                                                )}
                                             </div>
-                                            <span className="order-game-item__badge">
-                                                {t.checkout.alreadyOwned}
+                                            <span
+                                                className={`order-game-item__badge ${
+                                                    createdOrder.isGift ? "order-game-item__badge--gift" : ""
+                                                }`}
+                                            >
+                                                {createdOrder.isGift
+                                                    ? isVi
+                                                        ? "Quà tặng"
+                                                        : "Gift"
+                                                    : t.checkout.alreadyOwned}
                                             </span>
                                         </li>
                                     ))}
@@ -887,12 +1227,16 @@ export default function Checkout() {
                             </div>
 
                             <div className="checkout-result-actions">
-                                <Link to="/library" className="checkout-btn checkout-btn--primary">
-                                    <CheckCircle2 size={18} /> {t.checkout.library}
-                                </Link>
+                                {!createdOrder.isGift && (
+                                    <Link to="/library" className="checkout-btn checkout-btn--primary">
+                                        <CheckCircle2 size={18} /> {t.checkout.library}
+                                    </Link>
+                                )}
                                 <Link
                                     to={createdOrder ? `/orders?detail=${createdOrder.id}` : "/orders"}
-                                    className="checkout-btn checkout-btn--secondary"
+                                    className={`checkout-btn ${
+                                        createdOrder.isGift ? "checkout-btn--primary" : "checkout-btn--secondary"
+                                    }`}
                                 >
                                     <FileText size={18} /> {t.checkout.viewOrder}
                                 </Link>
@@ -930,8 +1274,16 @@ export default function Checkout() {
                                 >
                                     <RefreshCw size={16} /> {t.checkout.retryPayment}
                                 </button>
-                                <Link to="/cart" className="checkout-btn checkout-btn--ghost">
-                                    <ArrowLeft size={16} /> {t.checkout.backToCart}
+                                <Link
+                                    to={isDirectCheckout && directCheckout ? `/games/${directCheckout.game.id}` : "/cart"}
+                                    className="checkout-btn checkout-btn--ghost"
+                                >
+                                    <ArrowLeft size={16} />{" "}
+                                    {isDirectCheckout
+                                        ? isVi
+                                            ? "Quay lại chi tiết game"
+                                            : "Back to game details"
+                                        : t.checkout.backToCart}
                                 </Link>
                             </div>
                         </div>

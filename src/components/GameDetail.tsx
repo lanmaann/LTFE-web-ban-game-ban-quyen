@@ -10,6 +10,7 @@ import {
     Cpu,
     Flame,
     Gamepad2,
+    Gift,
     Headphones,
     Layers,
     Maximize,
@@ -350,10 +351,32 @@ export default function GameDetail() {
             navigate("/library");
             return;
         }
-        if (!isInCart) {
-            dispatch(addToCart(game));
+        const directCheckout = {
+            sessionId: `direct-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+            game,
+            isGift: false,
+        };
+        try {
+            sessionStorage.setItem("ata-direct-checkout", JSON.stringify(directCheckout));
+        } catch {
+            // Ignore storage errors
         }
-        navigate("/cart");
+        navigate("/checkout", { state: { directCheckout } });
+    }
+
+    function handleBuyAsGift() {
+        if (!game) return;
+        const directCheckout = {
+            sessionId: `gift-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+            game,
+            isGift: true,
+        };
+        try {
+            sessionStorage.setItem("ata-direct-checkout", JSON.stringify(directCheckout));
+        } catch {
+            // Ignore storage errors
+        }
+        navigate("/checkout", { state: { directCheckout } });
     }
 
     function handleShare() {
@@ -814,14 +837,24 @@ export default function GameDetail() {
                                     </div>
                                     <div className="game-detail__actions">
                                         {isOwned ? (
-                                            <Link to="/library" className="game-detail__owned-btn">
-                                                <CheckCircle2 size={20} />
-                                                <span>
-                                                    {isVi
-                                                        ? "Đã sở hữu • Xem trong Thư viện"
-                                                        : "Owned • View in Library"}
-                                                </span>
-                                            </Link>
+                                            <>
+                                                <Link to="/library" className="game-detail__owned-btn">
+                                                    <CheckCircle2 size={20} />
+                                                    <span>
+                                                        {isVi
+                                                            ? "Đã sở hữu • Xem trong Thư viện"
+                                                            : "Owned • View in Library"}
+                                                    </span>
+                                                </Link>
+                                                <button
+                                                    type="button"
+                                                    className="game-detail__gift-btn"
+                                                    onClick={handleBuyAsGift}
+                                                >
+                                                    <Gift size={19} />
+                                                    <span>{isVi ? "Mua cho bạn bè" : "Buy as a Gift"}</span>
+                                                </button>
+                                            </>
                                         ) : (
                                             <>
                                                 <button
@@ -859,6 +892,15 @@ export default function GameDetail() {
                                                 >
                                                     <Zap size={19} />
                                                     <span>{t.gameDetail.buyNow}</span>
+                                                </button>
+
+                                                <button
+                                                    type="button"
+                                                    className="game-detail__gift-btn"
+                                                    onClick={handleBuyAsGift}
+                                                >
+                                                    <Gift size={19} />
+                                                    <span>{isVi ? "Mua cho bạn bè" : "Buy as a Gift"}</span>
                                                 </button>
                                             </>
                                         )}

@@ -5949,6 +5949,17 @@
     font-weight: 600;
 }
 
+.stepper-step--btn {
+    background: transparent;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+}
+
+.stepper-step--btn:disabled {
+    cursor: default;
+}
+
 .stepper-step__circle {
     display: flex;
     align-items: center;
@@ -6363,8 +6374,10 @@
     transform: none;
 }
 /* Đồng bộ tuyệt đối font chữ màn hình Thanh toán thành công */
+.checkout-result,
+.checkout-result *,
 .checkout-result-card,
-.checkout-result-card *:not(.checkout-result-meta__value--code) {
+.checkout-result-card * {
     font-family: var(--font-sans);
 }
 
@@ -6372,17 +6385,14 @@
     font-family: var(--font-sans);
     font-size: 24px;
     font-weight: 700;
-    line-height: 1.25;
-    letter-spacing: -0.01em;
-    font-synthesis: none;
+    line-height: 1.3;
 }
 
 .order-games-box__title,
 .order-game-item__name,
 .checkout-result-actions .checkout-btn {
-    font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: var(--font-sans);
     font-weight: 700;
-    font-synthesis: none;
 }
 .payment-methods-grid {
     display: grid;
@@ -6799,8 +6809,9 @@
 }
 
 .checkout-result-card__title {
+    font-family: var(--font-sans);
     font-size: 24px;
-    font-weight: 800;
+    font-weight: 700;
     color: #fff;
     margin: 0 0 10px;
 }
@@ -12054,4 +12065,304 @@
     background: #1674cf;
     border-color: #1674cf;
     color: #ffffff;
+}
+
+/* ==================== GIFT & DIRECT CHECKOUT ==================== */
+.game-detail__gift-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    padding: 13px;
+    background: rgba(236, 72, 153, 0.12);
+    border: 2px solid rgba(244, 114, 182, 0.55);
+    border-radius: var(--radius-md);
+    color: #f472b6;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.game-detail__gift-btn:hover {
+    background: #ec4899;
+    border-color: #ec4899;
+    color: #ffffff;
+    transform: translateY(-2px);
+}
+
+.checkout-badge--direct {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(98, 181, 255, 0.15);
+    border: 1px solid rgba(98, 181, 255, 0.4);
+    color: var(--color-accent);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.checkout-badge--gift,
+.order-game-item__badge--gift,
+.order-gift-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(236, 72, 153, 0.16);
+    border: 1px solid rgba(244, 114, 182, 0.45);
+    color: #f472b6;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.checkout-gift-card {
+    padding: 20px;
+}
+
+.checkout-gift-toggle {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+}
+
+.checkout-gift-toggle input[type="checkbox"] {
+    margin: 0;
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    accent-color: #ec4899;
+    cursor: pointer;
+}
+
+.checkout-gift-toggle__icon {
+    color: #f472b6;
+    flex-shrink: 0;
+    display: block;
+}
+
+.checkout-gift-toggle__text {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+}
+
+.checkout-gift-toggle__text strong {
+    line-height: 1.25;
+}
+
+.checkout-gift-toggle__text span {
+    font-size: 13px;
+    color: var(--color-text-muted);
+}
+
+.checkout-gift-fields {
+    margin-top: 18px;
+    padding-top: 18px;
+    border-top: 1px solid var(--color-border);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.checkout-gift-fields .form-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.checkout-gift-textarea {
+    resize: vertical;
+    min-height: 76px;
+}
+
+.checkout-summary-card__gift-email {
+    font-weight: 600;
+    color: #f472b6;
+    word-break: break-all;
+}
+
+.checkout-gift-result-box {
+    background: rgba(236, 72, 153, 0.1);
+    border: 1px solid rgba(244, 114, 182, 0.35);
+    border-radius: var(--radius-md);
+    padding: 16px 18px;
+    margin: 16px 0;
+    text-align: left;
+}
+
+.checkout-gift-result-box__header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #f472b6;
+    margin-bottom: 8px;
+}
+
+.checkout-gift-result-box__row {
+    margin: 4px 0;
+    font-size: 14px;
+}
+
+.checkout-gift-result-box__notice {
+    margin: 8px 0 0;
+    font-size: 13px;
+    color: var(--color-text-muted);
+}
+
+.order-game-item__gift-key-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 4px;
+    flex-wrap: wrap;
+}
+
+.order-game-item__cdkey {
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: rgba(15, 23, 42, 0.6);
+    border: 1px solid var(--color-border);
+    color: var(--color-accent);
+}
+
+.order-game-item__copy-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--color-border);
+    background: transparent;
+    color: var(--color-text);
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.order-game-item__copy-btn:hover {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+}
+
+:root[data-theme="light"] .game-detail__gift-btn {
+    background: #fdf2f8;
+    border-color: #f472b6;
+    color: #db2777;
+}
+
+:root[data-theme="light"] .game-detail__gift-btn:hover {
+    background: #db2777;
+    border-color: #db2777;
+    color: #ffffff;
+}
+
+:root[data-theme="light"] .checkout-badge--gift,
+:root[data-theme="light"] .order-game-item__badge--gift,
+:root[data-theme="light"] .order-gift-badge {
+    background: #fdf2f8;
+    border-color: #f9a8d4;
+    color: #be185d;
+}
+
+:root[data-theme="light"] .checkout-gift-result-box {
+    background: #fdf2f8;
+    border-color: #f9a8d4;
+}
+
+:root[data-theme="light"] .checkout-gift-result-box__header,
+:root[data-theme="light"] .checkout-summary-card__gift-email {
+    color: #be185d;
+}
+
+:root[data-theme="light"] .order-game-item__cdkey {
+    background: #f1f5f9;
+    color: #0f172a;
+}
+
+.checkout-email-delivery-box {
+    background: rgba(56, 189, 248, 0.08);
+    border: 1px solid rgba(98, 181, 255, 0.35);
+    border-radius: var(--radius-md);
+    padding: 14px 16px;
+    margin: 14px 0 18px;
+    text-align: left;
+    font-family: var(--font-sans);
+}
+
+.checkout-email-delivery-box__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.checkout-email-delivery-box__status {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-accent);
+}
+
+.checkout-email-delivery-box__actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.checkout-email-delivery-box__preview {
+    margin: 12px 0 0;
+    padding: 14px;
+    border-radius: 8px;
+    background: rgba(15, 23, 42, 0.55);
+    border: 1px solid var(--color-border);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+:root[data-theme="light"] .checkout-email-delivery-box {
+    background: #eff6ff;
+    border-color: #93c5fd;
+}
+
+:root[data-theme="light"] .checkout-email-delivery-box__status {
+    color: #1d4ed8;
+}
+
+:root[data-theme="light"] .checkout-email-delivery-box__preview {
+    background: #ffffff;
+    color: #172033;
+}
+
+.checkout-email-delivery-box--failed {
+    background: rgba(239, 68, 68, 0.08);
+    border-color: rgba(248, 113, 113, 0.4);
+}
+
+.checkout-email-delivery-box__status--failed {
+    color: var(--color-danger);
+}
+
+.checkout-email-delivery-box__error {
+    margin: 8px 0 0;
+    font-size: 13px;
+    color: var(--color-danger);
 }

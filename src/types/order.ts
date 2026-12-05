@@ -14,6 +14,7 @@ export interface OrderItem {
     price: number;
     originalPrice?: number;
     coverImage?: string;
+    developer?: string;
     cdKey?: string;
 }
 
@@ -41,6 +42,14 @@ export interface Order {
     paymentDetails?: PaymentDetails;
     status: OrderStatus;
     createdAt: string;
+    isGift?: boolean;
+    recipientEmail?: string;
+    recipientName?: string;
+    giftMessage?: string;
+    checkoutSessionId?: string;
+    emailDeliveryStatus?: "sent" | "failed";
+    emailSentAt?: string;
+    emailSentTo?: string;
     refundReason?: string;
     refundRequestedAt?: string;
     refundedAt?: string;
@@ -59,6 +68,14 @@ export interface CreateOrderPayload {
     fee: number;
     totalAmount: number;
     paymentMethod: PaymentMethod;
+    isGift?: boolean;
+    recipientEmail?: string;
+    recipientName?: string;
+    giftMessage?: string;
+    checkoutSessionId?: string;
+    emailDeliveryStatus?: "sent" | "failed";
+    emailSentAt?: string;
+    emailSentTo?: string;
     cardDetails?: {
         cardNumber: string;
         cardHolder: string;
