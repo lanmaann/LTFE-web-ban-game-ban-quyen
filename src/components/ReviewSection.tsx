@@ -15,6 +15,7 @@ import {
     X,
 } from "lucide-react";
 import { useAuth } from "../auth/useAuth";
+import { useI18n, type Locale } from "../i18n/I18nContext";
 import { reviewService } from "../services/reviewService";
 import type { Review } from "../types/review";
 
@@ -25,20 +26,29 @@ interface ReviewSectionProps {
     onRatingUpdated?: (newRating: number, totalReviews: number) => void;
 }
 
-const RATING_LABELS: Record<number, string> = {
-    1: "1 sao - Rất tệ",
-    2: "2 sao - Tạm được",
-    3: "3 sao - Bình thường",
-    4: "4 sao - Rất hay",
-    5: "5 sao - Tuyệt vời",
+const RATING_LABELS: Record<Locale, Record<number, string>> = {
+    vi: {
+        1: "1 sao - Rất tệ",
+        2: "2 sao - Tạm được",
+        3: "3 sao - Bình thường",
+        4: "4 sao - Rất hay",
+        5: "5 sao - Tuyệt vời",
+    },
+    en: {
+        1: "1 star - Very poor",
+        2: "2 stars - Fair",
+        3: "3 stars - Average",
+        4: "4 stars - Very good",
+        5: "5 stars - Excellent",
+    },
 };
 
-function formatReviewDate(dateString: string): string {
+function formatReviewDate(dateString: string, locale: Locale): string {
     if (!dateString) return "";
     try {
         const date = new Date(dateString);
         if (Number.isNaN(date.getTime())) return dateString;
-        return date.toLocaleDateString("vi-VN", {
+        return date.toLocaleDateString(locale === "vi" ? "vi-VN" : "en-US", {
             day: "2-digit",
             month: "2-digit",
             year: "numeric",
@@ -82,6 +92,8 @@ export default function ReviewSection({
     onRatingUpdated,
 }: ReviewSectionProps) {
     const { user } = useAuth();
+    const { locale } = useI18n();
+    const isVi = locale === "vi";
     const location = useLocation();
     const formHeadingId = useId();
     const formRef = useRef<HTMLDivElement>(null);
@@ -253,7 +265,7 @@ export default function ReviewSection({
         if (!user) {
             setFormMessage({
                 type: "error",
-                text: "Vui lòng đăng nhập để gửi đánh giá.",
+                text: isVi ? "Vui lòng đăng nhập để gửi đánh giá." : "Please sign in to submit a review.",
             });
             return;
         }
@@ -261,7 +273,9 @@ export default function ReviewSection({
         if (!hasPurchased) {
             setFormMessage({
                 type: "error",
-                text: "Bạn cần mua game này trước khi có thể đánh giá.",
+                text: isVi
+                    ? "Bạn cần mua game này trước khi có thể đánh giá."
+                    : "You need to purchase this game before leaving a review.",
             });
             return;
         }
@@ -270,7 +284,7 @@ export default function ReviewSection({
         if (!trimmed) {
             setFormMessage({
                 type: "error",
-                text: "Vui lòng nhập nội dung đánh giá của bạn.",
+                text: isVi ? "Vui lòng nhập nội dung đánh giá của bạn." : "Please enter your review comment.",
             });
             return;
         }
@@ -278,7 +292,9 @@ export default function ReviewSection({
         if (trimmed.length < 5) {
             setFormMessage({
                 type: "error",
-                text: "Nội dung nhận xét tối thiểu từ 5 ký tự trở lên.",
+                text: isVi
+                    ? "Nội dung nhận xét tối thiểu từ 5 ký tự trở lên."
+                    : "Review comment must be at least 5 characters.",
             });
             return;
         }
@@ -297,7 +313,7 @@ export default function ReviewSection({
                 );
                 setFormMessage({
                     type: "success",
-                    text: "Đã cập nhật đánh giá thành công!",
+                    text: isVi ? "Đã cập nhật đánh giá thành công!" : "Review updated successfully!",
                 });
             } else {
                 const created = await reviewService.createReview({
@@ -312,13 +328,17 @@ export default function ReviewSection({
                 setEditingReviewId(created.id);
                 setFormMessage({
                     type: "success",
-                    text: "Cảm ơn bạn! Đánh giá đã được gửi thành công.",
+                    text: isVi
+                        ? "Cảm ơn bạn! Đánh giá đã được gửi thành công."
+                        : "Thank you! Your review has been submitted.",
                 });
             }
         } catch {
             setFormMessage({
                 type: "error",
-                text: "Có lỗi xảy ra khi lưu đánh giá. Vui lòng thử lại sau.",
+                text: isVi
+                    ? "Có lỗi xảy ra khi lưu đánh giá. Vui lòng thử lại sau."
+                    : "An error occurred while saving your review. Please try again later.",
             });
         } finally {
             setSubmitting(false);
@@ -331,10 +351,14 @@ export default function ReviewSection({
                 <div className="game-reviews__title-wrapper">
                     <h2 id="reviews-heading" className="game-detail__section-title">
                         <MessageSquare size={22} />
-                        <span>Đánh giá & Nhận xét từ người chơi</span>
+                        <span>{isVi ? "Đánh giá & Nhận xét từ người chơi" : "Player Reviews & Ratings"}</span>
                     </h2>
                     <p className="game-reviews__subtitle">
-                        Phản hồi thực tế từ cộng đồng game thủ đã sở hữu bản quyền <strong>{gameTitle}</strong>
+                        {isVi ? (
+                            <>Phản hồi thực tế từ cộng đồng game thủ đã sở hữu bản quyền <strong>{gameTitle}</strong></>
+                        ) : (
+                            <>Verified feedback from players who own <strong>{gameTitle}</strong></>
+                        )}
                     </p>
                 </div>
             </div>
@@ -364,7 +388,8 @@ export default function ReviewSection({
                     </div>
 
                     <p className="game-reviews__count-text">
-                        <strong>{reviews.length}</strong> {reviews.length === 1 ? "lượt đánh giá" : "lượt đánh giá"}
+                        <strong>{reviews.length}</strong>{" "}
+                        {isVi ? "lượt đánh giá" : reviews.length === 1 ? "review" : "reviews"}
                     </p>
                 </div>
 
@@ -399,9 +424,11 @@ export default function ReviewSection({
                             <AlertCircle size={28} />
                         </div>
                         <div className="game-reviews__prompt-content">
-                            <h3>Bạn cần đăng nhập để đánh giá</h3>
+                            <h3>{isVi ? "Bạn cần đăng nhập để đánh giá" : "Sign in to write a review"}</h3>
                             <p>
-                                Vui lòng đăng nhập bằng tài khoản đã mua tựa game này để chia sẻ cảm nhận và đánh giá của bạn cho cộng đồng.
+                                {isVi
+                                    ? "Vui lòng đăng nhập bằng tài khoản đã mua tựa game này để chia sẻ cảm nhận và đánh giá của bạn cho cộng đồng."
+                                    : "Please sign in with an account that owns this game to share your experience and rating with the community."}
                             </p>
                         </div>
                         <Link
@@ -410,12 +437,12 @@ export default function ReviewSection({
                             className="game-reviews__prompt-btn"
                         >
                             <LogIn size={18} />
-                            <span>Đăng nhập ngay</span>
+                            <span>{isVi ? "Đăng nhập ngay" : "Sign in now"}</span>
                         </Link>
                     </div>
                 ) : checkingPurchase ? (
                     <div className="game-reviews__status-box">
-                        <p>Đang kiểm tra lịch sử mua hàng của tài khoản...</p>
+                        <p>{isVi ? "Đang kiểm tra lịch sử mua hàng của tài khoản..." : "Checking account purchase history..."}</p>
                     </div>
                 ) : !hasPurchased ? (
                     <div className="game-reviews__not-purchased-prompt">
@@ -424,10 +451,14 @@ export default function ReviewSection({
                         </div>
                         <div className="game-reviews__prompt-content">
                             <h3 className="game-reviews__not-purchased-title">
-                                Bạn cần mua game này trước khi có thể đánh giá.
+                                {isVi
+                                    ? "Bạn cần mua game này trước khi có thể đánh giá."
+                                    : "You need to purchase this game before leaving a review."}
                             </h3>
                             <p>
-                                Tính năng nhận xét và chấm điểm chỉ dành cho khách hàng đã sở hữu bản quyền game trên hệ thống ATA GAMES nhằm đảm bảo tính xác thực.
+                                {isVi
+                                    ? "Tính năng nhận xét và chấm điểm chỉ dành cho khách hàng đã sở hữu bản quyền game trên hệ thống ATA GAMES nhằm đảm bảo tính xác thực."
+                                    : "Reviews and ratings are only available to customers who own the game on ATA GAMES to ensure authenticity."}
                             </p>
                         </div>
                     </div>
@@ -440,12 +471,19 @@ export default function ReviewSection({
                         <div className="game-reviews__form-header">
                             <div>
                                 <h3 id={formHeadingId} className="game-reviews__form-title">
-                                    {editingReviewId ? "Chỉnh sửa đánh giá của bạn" : "Viết đánh giá của bạn"}
+                                    {editingReviewId
+                                        ? isVi
+                                            ? "Chỉnh sửa đánh giá của bạn"
+                                            : "Edit your review"
+                                        : isVi
+                                          ? "Viết đánh giá của bạn"
+                                          : "Write your review"}
                                 </h3>
                                 <p className="game-reviews__form-user">
-                                    Đang gửi với tư cách: <strong>{user.name}</strong> ({user.email})
+                                    {isVi ? "Đang gửi với tư cách:" : "Posting as:"}{" "}
+                                    <strong>{user.name}</strong> ({user.email})
                                     <span className="game-reviews__verified-badge">
-                                        <CheckCircle2 size={14} /> Đã mua game
+                                        <CheckCircle2 size={14} /> {isVi ? "Đã mua game" : "Verified Owner"}
                                     </span>
                                 </p>
                             </div>
@@ -454,17 +492,17 @@ export default function ReviewSection({
                                     type="button"
                                     onClick={handleCancelEditing}
                                     className="game-reviews__cancel-edit-btn"
-                                    title="Đặt lại form"
+                                    title={isVi ? "Đặt lại form" : "Reset form"}
                                 >
                                     <RotateCcw size={15} />
-                                    <span>Hủy chỉnh sửa</span>
+                                    <span>{isVi ? "Hủy chỉnh sửa" : "Cancel edit"}</span>
                                 </button>
                             )}
                         </div>
 
                         <div className="game-reviews__rating-picker">
                             <span className="game-reviews__rating-picker-label">
-                                Bạn chấm game này bao nhiêu sao?
+                                {isVi ? "Bạn chấm game này bao nhiêu sao?" : "How many stars would you rate this game?"}
                             </span>
                             <div className="game-reviews__star-selector">
                                 {[1, 2, 3, 4, 5].map((starValue) => {
@@ -478,14 +516,14 @@ export default function ReviewSection({
                                             onClick={() => setRating(starValue)}
                                             onMouseEnter={() => setHoverRating(starValue)}
                                             onMouseLeave={() => setHoverRating(0)}
-                                            aria-label={`${starValue} sao`}
+                                            aria-label={isVi ? `${starValue} sao` : `${starValue} ${starValue === 1 ? "star" : "stars"}`}
                                         >
                                             <Star size={26} fill="currentColor" />
                                         </button>
                                     );
                                 })}
                                 <span className="game-reviews__star-feedback">
-                                    {RATING_LABELS[hoverRating || rating]}
+                                    {RATING_LABELS[locale][hoverRating || rating]}
                                 </span>
                             </div>
                         </div>
@@ -495,20 +533,24 @@ export default function ReviewSection({
                                 htmlFor="review-comment-input"
                                 className="game-reviews__textarea-label"
                             >
-                                Nhận xét chi tiết:
+                                {isVi ? "Nhận xét chi tiết:" : "Detailed review:"}
                             </label>
                             <textarea
                                 id="review-comment-input"
                                 className="game-reviews__textarea"
                                 rows={4}
-                                placeholder="Chia sẻ cảm nhận chi tiết của bạn về tựa game này (đồ họa, lối chơi, cốt truyện, độ tối ưu hóa trên PC...)"
+                                placeholder={
+                                    isVi
+                                        ? "Chia sẻ cảm nhận chi tiết của bạn về tựa game này (đồ họa, lối chơi, cốt truyện, độ tối ưu hóa trên PC...)"
+                                        : "Share your thoughts about this game (graphics, gameplay, story, PC optimization...)"
+                                }
                                 value={comment}
                                 onChange={(e) => setComment(e.target.value)}
                                 maxLength={1500}
                                 required
                             />
                             <div className="game-reviews__char-counter">
-                                {comment.length} / 1500 ký tự
+                                {comment.length} / 1500 {isVi ? "ký tự" : "characters"}
                             </div>
                         </div>
 
@@ -542,10 +584,16 @@ export default function ReviewSection({
                                 <Send size={17} />
                                 <span>
                                     {submitting
-                                        ? "Đang lưu..."
+                                        ? isVi
+                                            ? "Đang lưu..."
+                                            : "Saving..."
                                         : editingReviewId
-                                          ? "Cập nhật đánh giá"
-                                          : "Gửi đánh giá"}
+                                          ? isVi
+                                              ? "Cập nhật đánh giá"
+                                              : "Update review"
+                                          : isVi
+                                            ? "Gửi đánh giá"
+                                            : "Submit review"}
                                 </span>
                             </button>
                         </div>
@@ -556,12 +604,12 @@ export default function ReviewSection({
             <div className="game-reviews__list-section">
                 <div className="game-reviews__list-header">
                     <h3 className="game-reviews__list-title">
-                        Tất cả nhận xét ({reviews.length})
+                        {isVi ? `Tất cả nhận xét (${reviews.length})` : `All reviews (${reviews.length})`}
                     </h3>
 
                     {reviews.length > 1 && (
                         <div className="game-reviews__sort-box">
-                            <label htmlFor="review-sort-select">Sắp xếp theo:</label>
+                            <label htmlFor="review-sort-select">{isVi ? "Sắp xếp theo:" : "Sort by:"}</label>
                             <select
                                 id="review-sort-select"
                                 value={sortBy}
@@ -572,9 +620,9 @@ export default function ReviewSection({
                                 }
                                 className="game-reviews__sort-select"
                             >
-                                <option value="newest">Mới nhất</option>
-                                <option value="highest">Đánh giá cao nhất</option>
-                                <option value="lowest">Đánh giá thấp nhất</option>
+                                <option value="newest">{isVi ? "Mới nhất" : "Newest"}</option>
+                                <option value="highest">{isVi ? "Đánh giá cao nhất" : "Highest rated"}</option>
+                                <option value="lowest">{isVi ? "Đánh giá thấp nhất" : "Lowest rated"}</option>
                             </select>
                         </div>
                     )}
@@ -582,14 +630,18 @@ export default function ReviewSection({
 
                 {loading ? (
                     <div className="game-reviews__loading-state">
-                        <p>Đang tải danh sách nhận xét...</p>
+                        <p>{isVi ? "Đang tải danh sách nhận xét..." : "Loading reviews..."}</p>
                     </div>
                 ) : sortedReviews.length === 0 ? (
                     <div className="game-reviews__empty-state">
                         <MessageSquare size={40} className="game-reviews__empty-icon" />
-                        <p className="game-reviews__empty-title">Chưa có đánh giá nào cho tựa game này</p>
+                        <p className="game-reviews__empty-title">
+                            {isVi ? "Chưa có đánh giá nào cho tựa game này" : "No reviews yet for this game"}
+                        </p>
                         <p className="game-reviews__empty-desc">
-                            Hãy mua game và trở thành người đầu tiên chia sẻ cảm nhận trải nghiệm đến cộng đồng!
+                            {isVi
+                                ? "Hãy mua game và trở thành người đầu tiên chia sẻ cảm nhận trải nghiệm đến cộng đồng!"
+                                : "Purchase the game and be the first to share your experience with the community!"}
                         </p>
                     </div>
                 ) : (
@@ -623,19 +675,19 @@ export default function ReviewSection({
                                                     </span>
                                                     {isCurrentUser && (
                                                         <span className="game-reviews__badge--you">
-                                                            Bạn
+                                                            {isVi ? "Bạn" : "You"}
                                                         </span>
                                                     )}
                                                     <span className="game-reviews__badge--verified">
-                                                        <CheckCircle2 size={13} /> Đã mua game
+                                                        <CheckCircle2 size={13} /> {isVi ? "Đã mua game" : "Verified Owner"}
                                                     </span>
                                                 </div>
                                                 <div className="game-reviews__date-row">
                                                     <Clock size={12} />
-                                                    <span>{formatReviewDate(item.createdAt)}</span>
+                                                    <span>{formatReviewDate(item.createdAt, locale)}</span>
                                                     {isEdited && (
                                                         <span className="game-reviews__edited-tag">
-                                                            (Đã chỉnh sửa)
+                                                            {isVi ? "(Đã chỉnh sửa)" : "(Edited)"}
                                                         </span>
                                                     )}
                                                 </div>
@@ -663,10 +715,10 @@ export default function ReviewSection({
                                                     type="button"
                                                     onClick={() => handleStartEditing(item)}
                                                     className="game-reviews__card-edit-btn"
-                                                    title="Chỉnh sửa nhận xét này"
+                                                    title={isVi ? "Chỉnh sửa nhận xét này" : "Edit this review"}
                                                 >
                                                     <Edit3 size={14} />
-                                                    <span>Chỉnh sửa</span>
+                                                    <span>{isVi ? "Chỉnh sửa" : "Edit"}</span>
                                                 </button>
                                             )}
                                         </div>

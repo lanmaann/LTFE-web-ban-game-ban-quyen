@@ -92,9 +92,13 @@ export function I18nProvider({ children }: { children: ReactNode }) {
         localStorage.setItem(CURRENCY_STORAGE_KEY, next);
     }, []);
 
-    // Sync <html lang> on mount and whenever locale changes
+    // Sync <html lang> and default document title on mount and whenever locale changes
     useEffect(() => {
         document.documentElement.lang = locale;
+        document.title =
+            locale === "vi"
+                ? "ATA Games - Cửa hàng Game Bản Quyền"
+                : "ATA Games - Licensed Game Store";
     }, [locale]);
 
     const formatPrice = useCallback(

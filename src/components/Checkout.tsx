@@ -50,7 +50,8 @@ export default function Checkout() {
     const dispatch = useAppDispatch();
     const { user } = useAuth();
     const location = useLocation();
-    const { t, formatPrice } = useI18n();
+    const { t, locale, formatPrice } = useI18n();
+    const isVi = locale === "vi";
 
     const cartItems = useAppSelector(selectCartItems);
     const cartTotal = useAppSelector(selectCartTotal);
@@ -471,7 +472,7 @@ export default function Checkout() {
                                             type="button"
                                             className="checkout-voucher-btn"
                                             onClick={() => {
-                                                const res = luckyWheelService.validateAndApplyVoucher(voucherCodeInput, cartTotal, user?.id);
+                                                const res = luckyWheelService.validateAndApplyVoucher(voucherCodeInput, cartTotal, user?.id, locale);
                                                 if (res.success && res.voucher) {
                                                     setAppliedVoucher(res.voucher);
                                                     setVoucherError("");
@@ -706,7 +707,9 @@ export default function Checkout() {
                                         <div className="qr-info-table">
                                             <div className="qr-info-table__row">
                                                 <span className="qr-info-table__label">{t.checkout.bank}</span>
-                                                <strong className="qr-info-table__value">MB Bank (Quân Đội)</strong>
+                                                <strong className="qr-info-table__value">
+                                                    {isVi ? "MB Bank (Quân Đội)" : "MB Bank (Military Bank)"}
+                                                </strong>
                                             </div>
                                             <div className="qr-info-table__row">
                                                 <span className="qr-info-table__label">{t.checkout.accountNumber}</span>
@@ -714,7 +717,9 @@ export default function Checkout() {
                                             </div>
                                             <div className="qr-info-table__row">
                                                 <span className="qr-info-table__label">{t.checkout.accountHolder}</span>
-                                                <strong className="qr-info-table__value">CTY TNHH ATA GAMES</strong>
+                                                <strong className="qr-info-table__value">
+                                                    {isVi ? "CTY TNHH ATA GAMES" : "ATA GAMES CO., LTD"}
+                                                </strong>
                                             </div>
                                             <div className="qr-info-table__row">
                                                 <span className="qr-info-table__label">{t.checkout.amount}</span>
@@ -740,14 +745,14 @@ export default function Checkout() {
                                                 className={`ewallet-tab ${ewalletProvider === "momo" ? "ewallet-tab--active" : ""}`}
                                                 onClick={() => setEwalletProvider("momo")}
                                             >
-                                                Ví MoMo
+                                                {isVi ? "Ví MoMo" : "MoMo Wallet"}
                                             </button>
                                             <button
                                                 type="button"
                                                 className={`ewallet-tab ${ewalletProvider === "vnpay" ? "ewallet-tab--active" : ""}`}
                                                 onClick={() => setEwalletProvider("vnpay")}
                                             >
-                                                Ví VNPAY
+                                                {isVi ? "Ví VNPAY" : "VNPAY Wallet"}
                                             </button>
                                         </div>
 

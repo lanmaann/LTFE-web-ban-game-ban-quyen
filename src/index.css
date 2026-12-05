@@ -18,7 +18,8 @@
     --radius-md: 10px;
     --radius-lg: 12px;
     --container-width: 1320px;
-    font-family: Arial, sans-serif;
+    --font-sans: Arial, sans-serif;
+    font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
     color: #f1f5f9;
     background: #0b1220;
     font-synthesis: none;
@@ -46,7 +47,7 @@ body {
     margin: 0;
     min-width: 320px;
     min-height: 100vh;
-    font-family: Arial, sans-serif;
+    font-family: var(--font-sans);
 }
 
 button,
@@ -54,8 +55,8 @@ input,
 select,
 textarea {
     font: inherit;
-    font-family: inherit;
 }
+
 
 button {
     cursor: pointer;

@@ -16,7 +16,13 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
 
     async function updateProfile(updates: ProfileUpdate) {
-        if (!user) throw new Error("Bạn cần đăng nhập để cập nhật hồ sơ.");
+        if (!user) {
+            throw new Error(
+                document.documentElement.lang === "en"
+                    ? "You need to sign in to update your profile."
+                    : "Bạn cần đăng nhập để cập nhật hồ sơ."
+            );
+        }
         const updatedUser = await authService.updateProfile(user.id, updates);
         setUser(updatedUser);
         return updatedUser;

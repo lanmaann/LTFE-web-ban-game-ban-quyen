@@ -50,6 +50,21 @@ function formatDate(value: string, locale: string) {
     }).format(date);
 }
 
+const SAMPLE_POST_EN: Record<string, { title: string; content: string }> = {
+    "sample-community-1": {
+        title: "Stardew Valley is really that 'one more in-game day' and suddenly the whole evening is gone",
+        content: "At first I only planned to water crops and sleep early, then ended up wandering into the mines and dropping by a festival. Do you usually prioritize upgrading the farm or exploring first?",
+    },
+    "sample-community-2": {
+        title: "Just started Elden Ring — which direction should I explore first?",
+        content: "I'm playing for the first time and a bit overwhelmed by how huge the map is. Any recommended early areas to get used to the game without spoiling the story?",
+    },
+    "sample-community-3": {
+        title: "Finally spent an entire evening strolling through Night City",
+        content: "I kept telling myself 'just one more side gig' and kept getting pulled into another district. Which spot in the game is your favorite for taking in the view?",
+    },
+};
+
 function getPostTypeLabel(type: CommunityPostType, isVi: boolean) {
     const labels: Record<CommunityPostType, string> = {
         discussion: isVi ? "Thảo luận" : "Discussion",
@@ -315,8 +330,8 @@ export default function Community() {
                                             </div>
                                             <span className={`community-post__type community-post__type--${post.type}`}><TypeIcon size={14} />{getPostTypeLabel(post.type, isVi)}</span>
                                         </header>
-                                        <h3>{post.title}</h3>
-                                        <p className="community-post__body">{post.content}</p>
+                                        <h3>{!isVi && SAMPLE_POST_EN[post.id] ? SAMPLE_POST_EN[post.id].title : post.title}</h3>
+                                        <p className="community-post__body">{!isVi && SAMPLE_POST_EN[post.id] ? SAMPLE_POST_EN[post.id].content : post.content}</p>
                                         {post.gameTitle && (
                                             <Link to={post.gameId ? `/games/${post.gameId}` : "/store"} className="community-post__game">
                                                 {post.gameCover && <img src={post.gameCover} alt="" loading="lazy" />}

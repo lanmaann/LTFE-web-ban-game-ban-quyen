@@ -119,7 +119,12 @@ export const communityService = {
             createdAt: new Date().toISOString(),
         };
         if (!saveLocalPosts(mergePosts(readLocalPosts(), [post]))) {
-            throw new Error("Không thể lưu bài viết trên thiết bị này. Vui lòng thử lại.");
+            const isEn = typeof document !== "undefined" && document.documentElement.lang === "en";
+            throw new Error(
+                isEn
+                    ? "Unable to save post on this device. Please try again."
+                    : "Không thể lưu bài viết trên thiết bị này. Vui lòng thử lại."
+            );
         }
         return post;
     },
@@ -132,7 +137,12 @@ export const communityService = {
         const localPosts = readLocalPosts();
         const merged = mergePosts(localPosts.filter((item) => item.id !== post.id), [updated]);
         if (!saveLocalPosts(merged)) {
-            throw new Error("Không thể lưu thay đổi lượt thích trên thiết bị.");
+            const isEn = typeof document !== "undefined" && document.documentElement.lang === "en";
+            throw new Error(
+                isEn
+                    ? "Unable to save like changes on this device."
+                    : "Không thể lưu thay đổi lượt thích trên thiết bị."
+            );
         }
         return updated;
     },
@@ -149,7 +159,12 @@ export const communityService = {
         const updated = { ...post, replies: [...post.replies, reply] };
         const localPosts = readLocalPosts();
         if (!saveLocalPosts(mergePosts(localPosts.filter((item) => item.id !== post.id), [updated]))) {
-            throw new Error("Không thể lưu câu trả lời trên thiết bị.");
+            const isEn = typeof document !== "undefined" && document.documentElement.lang === "en";
+            throw new Error(
+                isEn
+                    ? "Unable to save reply on this device."
+                    : "Không thể lưu câu trả lời trên thiết bị."
+            );
         }
         dispatchNotificationsUpdated();
         return updated;
